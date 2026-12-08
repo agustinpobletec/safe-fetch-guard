@@ -1,0 +1,35 @@
+#!/usr/bin/env python3
+"""Check the local toolchain and install development dependencies from an npm lock."""
+
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def main():
+    if sys.version_info < (3, 11):
+        sys.exit("Repository utilities require Python 3.11 or newer.")
+    print(f"Python {sys.version.split()[0]}", flush=True)
+    paths = {}
+    for tool in ("git", "node", "npm"):
+        paths[tool] = shutil.which(tool)
+        if not paths[tool]:
+            sys.exit(f"Missing tool: {tool}.")
+        subprocess.run([paths[tool], "--version"], check=True)
+
+    manifests = [base for base in (ROOT, ROOT / "packages/ts") if (base / "package.json").is_file()]
+    if not manifests:
+        print("No development dependencies are declared. Environment checks passed.")
+        return
+    # A root npm workspace owns the install if it supplies the shared lockfile.
+    base = manifests[0]
+    if not (base / "package-lock.json").is_file():
+        sys.exit(f"Missing npm lockfile in {base}. Confirm the package manager before installation.")
+    subprocess.run([paths["npm"], "ci", "--include=dev", "--ignore-scripts"], cwd=base, check=True)
+
+
+if __name__ == "__main__":
+    main()

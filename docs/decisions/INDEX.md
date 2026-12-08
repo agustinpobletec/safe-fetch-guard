@@ -1,0 +1,7 @@
+# Architecture decision records
+
+Reserve the next available four-digit sequence on the current branch and use NNNN-short-title.md. Check for collisions before merge. Keep the index in sequence order.
+
+Each record names its status, date, owner, decision, alternatives considered, security and compatibility consequences, and verification plan. Link superseding records in both directions. Keep accepted records as historical evidence.
+
+No design decisions have been accepted at bootstrap.

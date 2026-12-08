@@ -1,0 +1,93 @@
+#!/usr/bin/env python3
+"""Validate the versioned agent environment offline with the Python standard library."""
+
+import json
+import re
+import sys
+import tomllib
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+DOCS = """PROJECT_BRIEF THREAT_MODEL ARCHITECTURE API_SPEC CONVENTIONS TESTING_STRATEGY
+SUPPLY_CHAIN_CHECKLIST COMMUNITY_PLAYBOOK ROADMAP STATE GLOSSARY DEFINITION_OF_DONE""".split()
+SCOPES = (".", "packages/ts", "packages/py", "fixtures/evasion", ".github")
+SKILLS = """phase-runner ssrf-threat-modeling evasion-corpus-builder ts-library-dev
+python-port-parity supply-chain-hardening security-code-review release-management
+docs-writer community-issue-crafter research-notes""".split()
+ROLES = "architect implementer tester security-reviewer docs-writer release-engineer community-manager".split()
+
+
+def scalar(raw):
+    """Read the repository's single-line YAML strings (plain, single- or JSON-quoted)."""
+    if raw.startswith('"'):
+        value = json.loads(raw)
+    elif raw.startswith("'") and re.fullmatch(r"'(?:[^']|'')*'", raw):
+        value = raw[1:-1].replace("''", "'")
+    else:
+        if (not re.match(r"[A-Za-z]", raw) or re.search(r":(?:\s|$)|\s#", raw)
+                or raw.lower() in {"true", "false", "null", "yes", "no", "on", "off"}):
+            raise ValueError("quote this YAML string or use a plain single-line string")
+        value = raw
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError("expected a non-empty string")
+    return value
+
+
+def skill(path, data):
+    lines = data.splitlines()
+    if lines[0] != "---" or "---" not in lines[1:]:
+        raise ValueError("missing YAML frontmatter delimiters")
+    end = lines.index("---", 1)
+    fields = {}
+    for line in lines[1:end]:
+        match = re.fullmatch(r"(name|description):[ ]+(.+)", line)
+        if not match or match[1] in fields:
+            raise ValueError("expected unique single-line name and description fields")
+        fields[match[1]] = scalar(match[2].strip())
+    if fields.get("name") != path.parent.name or not fields.get("description"):
+        raise ValueError("missing description or name does not match its directory")
+    if not any(line.strip() for line in lines[end + 1:]):
+        raise ValueError("missing skill instructions")
+
+
+def check(path):
+    data = path.read_text(encoding="utf-8")
+    if not data.strip():
+        raise ValueError("empty file")
+    if path.name == "AGENTS.md" and len(data.splitlines()) >= 150:
+        raise ValueError("AGENTS.md must contain fewer than 150 lines")
+    if path.name == "SKILL.md":
+        skill(path, data)
+    if path.suffix == ".toml":
+        config = tomllib.loads(data)
+        if path.parent.name == "agents":
+            for key in ("name", "description", "developer_instructions"):
+                if not isinstance(config.get(key), str) or not config[key].strip():
+                    raise ValueError(f"missing agent field {key}")
+            if config["name"] != path.stem:
+                raise ValueError("agent name differs from the file stem")
+
+
+def main():
+    skills = ROOT / ".agents/skills"
+    agents = ROOT / ".codex/agents"
+    paths = {ROOT / "docs/ai" / f"{name}.md" for name in DOCS}
+    paths.update(ROOT / scope / "AGENTS.md" for scope in SCOPES)
+    paths.update(skills / name / "SKILL.md" for name in SKILLS)
+    paths.update(skills.rglob("SKILL.md"))
+    paths.update(agents / f"{name}.toml" for name in ROLES)
+    paths.update(agents.glob("*.toml"))
+    paths.add(ROOT / ".codex/config.toml")
+    errors = []
+    for path in sorted(paths):
+        try:
+            check(path)
+        except (OSError, ValueError) as exc:
+            errors.append(f"{path.relative_to(ROOT)}: {exc}")
+    if errors:
+        sys.exit("\n".join(errors))
+    print(f"Context checks passed for {len(paths)} files.")
+
+
+if __name__ == "__main__":
+    main()
