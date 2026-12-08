@@ -1,6 +1,6 @@
 # Architecture
 
-**Draft subject to Phase 1.** Module names describe responsibilities. No implementation or final transport choice exists.
+Phase 1 proposal. See the [transport contract](../../DESIGN.md#connect-and-read) and [decision record](../decisions/0001-v1-request-boundary.md).
 
 | Component | Responsibility |
 | --- | --- |
@@ -16,7 +16,7 @@
 1. Parse and normalize the URL, then run the pure policy checks. Reject before performing I/O on failure.
 2. Classify a literal directly. For a DNS name, resolve one snapshot and validate candidate addresses. The draft policy rejects a mixed public/blocked answer set.
 3. Select an approved address and pass the numeric peer and original authority separately to the connector. Require the connector to avoid independent DNS resolution and automatic redirects.
-4. For a redirect, close or cancel the prior body, resolve a relative Location against the current URL, decrement the hop budget and restart at step 1. Specify sensitive header forwarding in the Phase 1 ADR.
+4. For a redirect, close or cancel the prior body, resolve a relative Location against the current URL, decrement the hop budget and restart at step 1. Rebuild library-generated headers for the current authority.
 5. Read the accepted response within the remaining deadline and byte budget. On failure release resources and return a redacted error.
 
-Phase 1 must settle DNS failure behavior, address selection and retries, proxy and pooling policy, treatment of compressed responses, and transport support for each runtime. Transport behavior needs an observable peer-level test before a protection claim can ship.
+The design specifies fail-closed resolution, one numeric peer, fresh direct connections and identity encoding. Transport behavior needs an observable peer-level test before a protection claim can ship.

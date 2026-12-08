@@ -1,6 +1,6 @@
 # Threat model
 
-Draft requirements for Phase 1. The asset at risk is the service's network reach and any confidential data obtainable through that reach. An untrusted submitter may influence a URL, hostname, DNS answers, redirect chain or response stream. Trust boundaries lie between parsing and policy, DNS and connection, and transport and the caller.
+Phase 1 model. Control details and acceptance gates are in [DESIGN.md](../../DESIGN.md). The asset at risk is the service's network reach and any confidential data obtainable through that reach. An untrusted submitter may influence a URL, hostname, DNS answers, redirect chain or response stream. Trust boundaries lie between parsing and policy, DNS and connection, and transport and the caller.
 
 | Threat | Required control | Evidence to collect |
 | --- | --- | --- |
@@ -14,4 +14,4 @@ Draft requirements for Phase 1. The asset at risk is the service's network reach
 
 ## Residual risks and exclusions
 
-An approved public service can relay traffic elsewhere. Split-horizon DNS, custom NAT64 prefixes, transparent proxies and infrastructure routing may change the real destination. Phase 1 must document supported transports and environments, including proxy handling and connection pooling. TLS, network egress rules and safe downstream use remain independent requirements. Browser transport, vulnerability scanning, validation of response content and detection of every provider-specific metadata service are outside this model.
+An approved public service can relay traffic elsewhere. Split-horizon DNS, custom NAT64 prefixes, transparent proxies and infrastructure routing may change the real destination. The proposed transport uses direct, per-hop connections. The operator must identify network-specific translation and service routes. TLS, network egress rules and safe downstream use remain independent requirements. Browser transport, vulnerability scanning, validation of response content and detection of every provider-specific metadata service are outside this model.

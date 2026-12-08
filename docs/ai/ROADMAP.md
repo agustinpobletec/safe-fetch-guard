@@ -1,12 +1,12 @@
 # Roadmap
 
-The owner's principal plan will refine these gates. Run one approved phase at a time. The bootstrap precedes Phase 1.
+The owner's principal plan defines these gates. Run one approved phase at a time. The bootstrap precedes Phase 1.
 
 | Phase | Objective | Deliverables | Exit criterion |
 | --- | --- | --- | --- |
 | 1. Research and design | Define the URL, DNS and transport trust boundaries | Sourced research notes, threat model, API contract and numbered ADRs | Owner reviews design, limits and viable pinning strategy |
 | 2. TypeScript core | Implement validated URL handling and pinned HTTP transport | Strict TS package, ESM/CJS outputs, declarations and canonical commands | Public API builds in both module formats and representative acceptance checks pass |
-| 3. Testing | Verify security invariants and regressions | Shared corpus, property tests, deterministic DNS and transport suites, coverage report | Invariants pass and agreed coverage metrics meet 95% minimum |
+| 3. Testing | Verify security invariants and regressions | Shared corpus, property tests, deterministic DNS and transport suites, GitHub Actions runtime matrix with lint, tests and coverage report | Invariants pass and agreed coverage metrics meet 95% minimum |
 | 4. Supply chain | Harden changes, builds and artifacts | CI controls, scanning, update policy, provenance and settings evidence | Checklist has evidence or owner-reviewed exceptions |
 | 5. Documentation | Enable safe integration and contribution | README, usage guides, limitations, architecture and contributor guidance | Examples validated against shipped interfaces and reviewed |
 | 6. Python port | Reproduce the approved semantics | Python package and optional integrations for requests and httpx | Shared fixtures, package installation and adapter transport checks pass |

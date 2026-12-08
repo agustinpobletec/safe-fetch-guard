@@ -4,4 +4,4 @@ Reserve the next available four-digit sequence on the current branch and use NNN
 
 Each record names its status, date, owner, decision, alternatives considered, security and compatibility consequences, and verification plan. Link superseding records in both directions. Keep accepted records as historical evidence.
 
-No design decisions have been accepted at bootstrap.
+- [0001 Own the complete outbound request](0001-v1-request-boundary.md) (proposed)

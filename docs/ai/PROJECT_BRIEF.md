@@ -6,7 +6,7 @@ safe-fetch-guard is a proposed Apache-2.0 library for applications that fetch UR
 
 - Ship a pure URL validator and a guarded HTTP fetch with typed, redacted failures.
 - Allow only configured schemes and ports. Reject embedded credentials. Normalize accepted IP spellings before deciding whether an address is permitted.
-- Deny private, loopback, link-local, multicast, reserved and cloud metadata destinations by default in both address families. Classify IPv4-mapped IPv6 and NAT64 consistently with the embedded destination.
+- Deny private, loopback, link-local, multicast, reserved and cloud metadata destinations by default in both address families. Apply the conservative mapped-address and NAT64 policy in DESIGN.md.
 - Resolve each hop once, validate the result, pin the connection to the approved address and retain the original HTTP authority and TLS identity. Validate each redirect before opening another connection.
 - Support explicit allow and deny policies, deadlines, redirect limits and bounded response bodies. Keep the core free of runtime dependencies.
 - Deliver TypeScript with ESM, CommonJS and declarations first. Treat Python parity as a separate phase with optional, caller-installed HTTP clients.

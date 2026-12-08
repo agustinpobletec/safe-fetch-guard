@@ -4,7 +4,7 @@ Last updated: 2026-12-08
 
 ## Current phase
 
-Environment bootstrap. Phase 1 awaits the owner's principal plan and explicit authorization.
+Phase 1 research and design delivered for owner review. Phase 2 requires explicit approval.
 
 ## Completed tasks
 
@@ -13,18 +13,10 @@ Environment bootstrap. Phase 1 awaits the owner's principal plan and explicit au
 - Integrated eleven repository skills, seven agent roles, scoped instructions, contributor templates and three offline-capable utilities.
 - 2026-12-08, bootstrap coordinator: ran `python scripts/bootstrap`, `python scripts/check-context` and `python scripts/check-all` successfully. Context validation covered 36 files. Package lint, test and build were explicitly skipped. Live discovery in a fresh trusted Codex session remains unverified.
 
-## Open decisions
+## Phase 1 handoff (2026-12-08)
 
-Phase 1 must choose supported runtimes, transport and address pinning strategy, static validation result, list precedence, NAT64 policy, redirect headers, timeout and response limits, and coverage metrics.
-
-## Blockers
-
-The principal phase plan has not yet been supplied. Repository ownership, remote settings and publishing identities require confirmation before hosted release work.
-
-## Next steps
-
-Owner supplies the principal plan and opens the repository as a trusted project for project-local configuration. The coordinator then reconciles the authorized Phase 1 scope with the roadmap.
-
-## Task handoff
-
-At the end of each task, record date, role, scope, files, verification command and result, unresolved risks and next owner. A read-only reviewer returns the handoff to the coordinator, who updates this file. The coordinator serializes concurrent updates and records the owner's phase decision.
+- Reviewed npm and PyPI package contracts and release signals. Recorded evidence and uncertainties in docs/research/2026-12-08-ssrf-packages.md.
+- Proposed the API, trust boundary, defaults, runtime matrix and verification criteria in DESIGN.md and ADR 0001. Synchronized the architecture, API, threat model, testing strategy, brief and roadmap.
+- Next owner: maintainer. Review raw string inputs, GET/HEAD scope, blanket denials of mapped/NAT64 ranges and Python 3.10 legacy compatibility. Runtime conformance and adapter support require later implementation evidence.
+- Hosted repository ownership and publishing identities remain future decisions. Wait for explicit approval before implementing Phase 2.
+- Verification: check-all passed context validation (36 files), package commands skipped as scheduled. Local Markdown target files resolved and Git whitespace checks passed.
