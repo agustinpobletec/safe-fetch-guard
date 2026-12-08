@@ -4,7 +4,7 @@ Last updated: 2026-12-08
 
 ## Current phase
 
-Phase 1 research and design delivered for owner review. Phase 2 requires explicit approval.
+Phase 1 design approved with amendments. Phase 2 requires explicit approval.
 
 ## Completed tasks
 
@@ -17,6 +17,11 @@ Phase 1 research and design delivered for owner review. Phase 2 requires explici
 
 - Reviewed npm and PyPI package contracts and release signals. Recorded evidence and uncertainties in docs/research/2026-12-08-ssrf-packages.md.
 - Proposed the API, trust boundary, defaults, runtime matrix and verification criteria in DESIGN.md and ADR 0001. Synchronized the architecture, API, threat model, testing strategy, brief and roadmap.
-- Next owner: maintainer. Review raw string inputs, GET/HEAD scope, blanket denials of mapped/NAT64 ranges and Python 3.10 legacy compatibility. Runtime conformance and adapter support require later implementation evidence.
+- The original review request was resolved by ADR 0002. Runtime conformance and adapter support require later implementation evidence.
 - Hosted repository ownership and publishing identities remain future decisions. Wait for explicit approval before implementing Phase 2.
 - Verification: check-all passed context validation (36 files), package commands skipped as scheduled. Local Markdown target files resolved and Git whitespace checks passed.
+
+## Phase 1 amendments (2026-12-08)
+
+Owner approved the revised design. Updated the API, threat model and architecture, recorded ADR 0002, added eight offline translated-address fixtures and a README evidence gate. No production or harness code added. Runtime pinning, decoding and cross-language fixture parity await implementation. Next owner: project maintainer for the separate Phase 2 authorization.
+- Verification: check-all passed (36 context files). Lint, tests and build remain scheduled for Phase 2. Parsed all eight fixture IDs and checked their embedded IPv4 classifications offline. No runtime conformance result is claimed.

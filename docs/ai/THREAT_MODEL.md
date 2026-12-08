@@ -15,3 +15,12 @@ Phase 1 model. Control details and acceptance gates are in [DESIGN.md](../../DES
 ## Residual risks and exclusions
 
 An approved public service can relay traffic elsewhere. Split-horizon DNS, custom NAT64 prefixes, transparent proxies and infrastructure routing may change the real destination. The proposed transport uses direct, per-hop connections. The operator must identify network-specific translation and service routes. TLS, network egress rules and safe downstream use remain independent requirements. Browser transport, vulnerability scanning, validation of response content and detection of every provider-specific metadata service are outside this model.
+
+## Approved control refinements
+
+| Boundary | Required offline evidence |
+| --- | --- |
+| Translated and mapped peers | Decode the embedded IPv4 under both literal and DNS paths. Reject private/metadata embeddings, retain public DNS64 connectivity and respect explicit IPv6 denies. Reject ambiguous syntax and zone IDs before lookup. |
+| DNS and fallback | Mixed snapshots reject by default. In filter mode record only approved dial attempts. Simulate a failed approved peer and a successful second peer from one lookup. Expiry during DNS prevents every subsequent dial. |
+| Proxy and redirect | Set proxy environment variables and observe a direct connection. Cross-origin requests carry no Authorization, proxy credentials, cookies or other sensitive headers. A downgrade fails before destination lookup. |
+| Response expansion | Count decoded bytes across chunks. Exact-limit output succeeds and the next byte aborts the decoder and socket even when the encoded body is small. |

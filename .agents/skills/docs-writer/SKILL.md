@@ -13,3 +13,5 @@ description: "Write README, integration guides or contributor architecture docum
 ## Exit criteria
 
 A reader can identify prerequisites, complete the described integration and understand each evidenced security guarantee.
+
+Before adding a competitor comparison to README, check the verification register in docs/research/2026-12-08-ssrf-packages.md. Omit unresolved behavior until a versioned code test establishes it.

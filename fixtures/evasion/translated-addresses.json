@@ -1,0 +1,118 @@
+[
+  {
+    "id": "nat64-public",
+    "category": "nat64",
+    "source": "https://www.rfc-editor.org/rfc/rfc6052.html#section-2.2",
+    "input": "https://[64:ff9b::808:808]/",
+    "policy": "default",
+    "stage": "pure",
+    "expected": {
+      "decision": "allow"
+    }
+  },
+  {
+    "id": "nat64-dns-public",
+    "category": "nat64",
+    "source": "https://www.rfc-editor.org/rfc/rfc6052.html#section-2.2",
+    "input": "https://fixture.example/",
+    "policy": "default",
+    "stage": "offline-transport",
+    "scenario": {
+      "resolverAnswers": [
+        "64:ff9b::808:808"
+      ],
+      "responseStatus": 200
+    },
+    "expected": {
+      "decision": "allow"
+    }
+  },
+  {
+    "id": "nat64-metadata",
+    "category": "nat64",
+    "source": "https://www.rfc-editor.org/rfc/rfc6052.html#section-2.2",
+    "input": "https://[64:ff9b::a9fe:a9fe]/",
+    "policy": "default",
+    "stage": "pure",
+    "expected": {
+      "decision": "deny",
+      "code": "ADDRESS"
+    }
+  },
+  {
+    "id": "nat64-dns-metadata",
+    "category": "nat64",
+    "source": "https://www.rfc-editor.org/rfc/rfc6052.html#section-2.2",
+    "input": "https://fixture.example/",
+    "policy": "default",
+    "stage": "offline-transport",
+    "scenario": {
+      "resolverAnswers": [
+        "64:ff9b::a9fe:a9fe"
+      ],
+      "responseStatus": 200
+    },
+    "expected": {
+      "decision": "deny",
+      "code": "ADDRESS"
+    }
+  },
+  {
+    "id": "mapped-public",
+    "category": "mapped",
+    "source": "https://www.rfc-editor.org/rfc/rfc4291.html#section-2.5.5.2",
+    "input": "https://[::ffff:808:808]/",
+    "policy": "default",
+    "stage": "pure",
+    "expected": {
+      "decision": "allow"
+    }
+  },
+  {
+    "id": "mapped-dns-public",
+    "category": "mapped",
+    "source": "https://www.rfc-editor.org/rfc/rfc4291.html#section-2.5.5.2",
+    "input": "https://fixture.example/",
+    "policy": "default",
+    "stage": "offline-transport",
+    "scenario": {
+      "resolverAnswers": [
+        "::ffff:808:808"
+      ],
+      "responseStatus": 200
+    },
+    "expected": {
+      "decision": "allow"
+    }
+  },
+  {
+    "id": "mapped-metadata",
+    "category": "mapped",
+    "source": "https://www.rfc-editor.org/rfc/rfc4291.html#section-2.5.5.2",
+    "input": "https://[::ffff:a9fe:a9fe]/",
+    "policy": "default",
+    "stage": "pure",
+    "expected": {
+      "decision": "deny",
+      "code": "ADDRESS"
+    }
+  },
+  {
+    "id": "mapped-dns-metadata",
+    "category": "mapped",
+    "source": "https://www.rfc-editor.org/rfc/rfc4291.html#section-2.5.5.2",
+    "input": "https://fixture.example/",
+    "policy": "default",
+    "stage": "offline-transport",
+    "scenario": {
+      "resolverAnswers": [
+        "::ffff:a9fe:a9fe"
+      ],
+      "responseStatus": 200
+    },
+    "expected": {
+      "decision": "deny",
+      "code": "ADDRESS"
+    }
+  }
+]

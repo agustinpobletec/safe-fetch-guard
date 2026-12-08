@@ -10,3 +10,14 @@ Desk review, 2026-12-08. Compared upstream interfaces and published maintenance 
 Sources: [request-filtering-agent README, supported clients and proxy behavior](https://github.com/azu/request-filtering-agent), [release history](https://github.com/azu/request-filtering-agent/releases), [npm listing](https://www.npmjs.com/package/request-filtering-agent), [safehttpx project description, metadata and release history](https://pypi.org/project/safehttpx/).
 
 Both projects document related defenses and show release activity. Release activity alone says little about response times or future maintenance. An undocumented behavior is an evidence gap, not a finding of exposure. The proposed differentiator is a zero-dependency standalone transport with a documented policy and shared conformance suite. Comparative security and adoption claims require later evidence.
+
+## README evidence gate
+
+| Package | Outstanding behavioral claim | Verification state | README eligibility |
+| --- | --- | --- | --- |
+| request-filtering-agent | Mapped IPv6 and NAT64 equivalence to this policy | No versioned code test | Excluded |
+| request-filtering-agent | End-to-end redirect behavior across client configurations | No versioned code test | Excluded |
+| safehttpx | Per-prefix IPv6 coverage and mixed-answer selection | No versioned code test | Excluded |
+| safehttpx | Per-hop validation and whole-chain redirect budget | No versioned code test | Excluded |
+
+For each unresolved comparison, record the exact upstream package and client versions, an offline test path, observed outcome and date before moving the claim into README. Treat all other untested behavioral comparisons in this desk review the same way.

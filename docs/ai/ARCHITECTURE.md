@@ -14,9 +14,9 @@ Phase 1 proposal. See the [transport contract](../../DESIGN.md#connect-and-read)
 ## Per-hop flow
 
 1. Parse and normalize the URL, then run the pure policy checks. Reject before performing I/O on failure.
-2. Classify a literal directly. For a DNS name, resolve one snapshot and validate candidate addresses. The draft policy rejects a mixed public/blocked answer set.
+2. Classify a literal directly. For a DNS name, resolve one snapshot and validate candidate addresses. Default to rejecting a mixed set. Filter mode discards denied peers before dialing.
 3. Select an approved address and pass the numeric peer and original authority separately to the connector. Require the connector to avoid independent DNS resolution and automatic redirects.
 4. For a redirect, close or cancel the prior body, resolve a relative Location against the current URL, decrement the hop budget and restart at step 1. Rebuild library-generated headers for the current authority.
 5. Read the accepted response within the remaining deadline and byte budget. On failure release resources and return a redacted error.
 
-The design specifies fail-closed resolution, one numeric peer, fresh direct connections and identity encoding. Transport behavior needs an observable peer-level test before a protection claim can ship.
+The design specifies fail-closed resolution, fallback only within the approved snapshot, fresh direct connections and a decoded-body limit. Transport behavior needs an observable peer-level test before a protection claim can ship.

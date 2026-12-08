@@ -1,3 +1,11 @@
 # Public API specification
 
-The Phase 1 proposal is defined in the [public contract](../../DESIGN.md#public-contract). It supersedes the bootstrap signatures. Both entry points accept raw strings. validateUrl is synchronous and performs no I/O. safeFetch owns the connection and resolves after final response validation and bounded buffering.
+The approved Phase 1 API is defined in the [public contract](../../DESIGN.md#public-contract). It supersedes the bootstrap signatures. Both entry points accept raw strings. validateUrl is synchronous and performs no I/O. safeFetch owns the connection and resolves after final response validation and bounded buffering.
+
+## Defaults and policy behavior
+
+GET or HEAD only. POST is outside v1. Defaults are 5,000 ms including DNS, 1 MiB of decoded response bytes and three redirects. Node targets are 22/24/26. Python starts at 3.11 with non-blocking best-effort 3.10 CI.
+
+UrlPolicy.mixedDnsAnswers accepts reject (default) or filter. Filter drops denied addresses. All-denied, invalid or empty answers always fail. The default fixture preset uses no overrides. UrlPolicy.nat64Prefixes adds explicitly configured RFC 6052 translation layouts. Apply IPv4 policy to mapped and translated destinations and retain explicit outer IPv6 restrictions. Reject IPv6 zone IDs and ambiguous literals.
+
+Ignore proxy environment settings. After a failed pre-request TCP connection attempt, try only another previously approved address from the same lookup within the total deadline. Rebuild headers on origin changes, stripping authorization, cookies and other secrets. Reject HTTPS-to-HTTP redirects. Enforce maxResponseBytes on incrementally decoded bytes. See DESIGN.md for error codes, encoding support and acceptance gates.
