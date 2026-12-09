@@ -4,7 +4,7 @@ Last updated: 2026-12-08
 
 ## Current phase
 
-Phase 1 design approved with amendments. Phase 2 requires explicit approval.
+Phase 2 authorized. Implementation in progress under accepted ADR 0003.
 
 ## Completed tasks
 
@@ -25,6 +25,8 @@ Phase 1 design approved with amendments. Phase 2 requires explicit approval.
 
 Owner approved the revised design. Updated the API, threat model and architecture, recorded ADR 0002, added eight offline translated-address fixtures and a README evidence gate. No production or harness code added. Runtime pinning, decoding and cross-language fixture parity await implementation. Next owner: project maintainer for the separate Phase 2 authorization.
 - Verification: check-all passed (36 context files). Lint, tests and build remain scheduled for Phase 2. Parsed all eight fixture IDs and checked their embedded IPv4 classifications offline. No runtime conformance result is claimed.
+
+Owner approved ADR 0003 and Phase 2 implementation. Begin with red tests for fixtures and the strict request option boundary.
 
 ## Agent environment sync (2026-12-08)
 
