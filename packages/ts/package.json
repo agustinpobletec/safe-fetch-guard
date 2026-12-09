@@ -2,8 +2,29 @@
   "name": "safe-fetch-guard",
   "version": "0.1.0",
   "description": "Defensive URL validation and pinned outbound HTTP requests",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/agustinpobletec/safe-fetch-guard.git",
+    "directory": "packages/ts"
+  },
+  "bugs": {
+    "url": "https://github.com/agustinpobletec/safe-fetch-guard/issues"
+  },
+  "homepage": "https://github.com/agustinpobletec/safe-fetch-guard#readme",
   "license": "Apache-2.0",
+  "keywords": [
+    "ssrf",
+    "url-validation",
+    "http",
+    "security",
+    "typescript"
+  ],
   "type": "module",
+  "sideEffects": false,
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
   "engines": {
     "node": "^22 || ^24 || ^26"
   },

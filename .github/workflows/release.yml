@@ -34,8 +34,6 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: 26
-          cache: npm
-          cache-dependency-path: packages/ts/package-lock.json
       - name: Install locked development dependencies
         working-directory: packages/ts
         run: npm ci --ignore-scripts
@@ -84,6 +82,17 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # actions/setup-node v7.2.0
         with:
           node-version: 26
+      - name: Require npm CLI with trusted-publishing support
+        run: |
+          node -e "
+            const version = require('node:child_process')
+              .execFileSync('npm', ['--version'], {encoding: 'utf8'})
+              .trim().split('.').map(Number);
+            if (version[0] < 11 || (version[0] === 11 && version[1] < 5) ||
+                (version[0] === 11 && version[1] === 5 && version[2] < 1)) {
+              throw new Error('npm 11.5.1 or later is required for trusted publishing');
+            }
+          "
       - name: Verify the selected tag matches the package version
         run: |
           set -euo pipefail

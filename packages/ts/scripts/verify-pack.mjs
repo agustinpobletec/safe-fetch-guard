@@ -1,5 +1,5 @@
 import {execFileSync} from 'node:child_process';
-import {mkdtemp, mkdir, readdir, rm, writeFile} from 'node:fs/promises';
+import {mkdtemp, mkdir, readdir, readFile, rm, writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -17,16 +17,103 @@ function npm(args,cwd) {
   execFileSync(process.execPath,[npmCli,...args],{cwd,stdio:'inherit'});
 }
 
+function npmCapture(args,cwd) {
+  return execFileSync(process.execPath,[npmCli,...args],{
+    cwd,
+    encoding:'utf8',
+    stdio:['ignore','pipe','inherit'],
+  });
+}
+
+function assertNoRuntimeHooksOrDependencies(manifest, location) {
+  const runtimeDependencyFields = [
+    'dependencies', 'optionalDependencies', 'peerDependencies',
+    'bundledDependencies', 'bundleDependencies',
+  ];
+  for (const field of runtimeDependencyFields) {
+    const value = manifest[field];
+    if (Array.isArray(value) ? value.length > 0 : value && Object.keys(value).length > 0) {
+      throw new Error(`${location} declares runtime dependency metadata in "${field}".`);
+    }
+  }
+
+  const installHooks = [
+    'preinstall', 'install', 'postinstall', 'prepare', 'prepublish', 'prepublishOnly',
+  ];
+  for (const hook of installHooks) {
+    if (manifest.scripts?.[hook]) {
+      throw new Error(`${location} declares the lifecycle script "${hook}".`);
+    }
+  }
+}
+
+function allowedArchivePath(path) {
+  return path === 'LICENSE' || path === 'package.json' ||
+    path === 'dist/cjs/package.json' ||
+    /^dist\/(?:cjs|esm)\/[A-Za-z0-9._-]+\.(?:js|d\.ts|js\.map)$/.test(path);
+}
+
+async function packageFiles(root, prefix = '') {
+  const files = [];
+  for (const entry of await readdir(join(root,prefix),{withFileTypes:true})) {
+    const path = prefix ? `${prefix}/${entry.name}` : entry.name;
+    if (entry.isDirectory()) files.push(...await packageFiles(root,path));
+    else files.push(path);
+  }
+  return files;
+}
+
 try {
   await Promise.all([mkdir(packDirectory),mkdir(consumerDirectory)]);
-  npm(['pack','--ignore-scripts','--pack-destination',packDirectory],packageRoot);
-  const archiveName = (await readdir(packDirectory)).find(name => name.endsWith('.tgz'));
-  if (!archiveName) throw new Error('npm pack did not produce an archive.');
+  const sourceManifest = JSON.parse(await readFile(join(packageRoot,'package.json'),'utf8'));
+  assertNoRuntimeHooksOrDependencies(sourceManifest,'Source package.json');
+  if (JSON.stringify(sourceManifest.files) !== JSON.stringify(['dist'])) {
+    throw new Error('The package allowlist must contain only "dist".');
+  }
+
+  const packResult = JSON.parse(npmCapture(
+    ['pack','--json','--ignore-scripts','--pack-destination',packDirectory],
+    packageRoot,
+  ))[0];
+  if (!packResult || !Array.isArray(packResult.files)) {
+    throw new Error('npm pack did not return a valid archive manifest.');
+  }
+  const packedPaths = packResult.files.map(file => file.path).sort();
+  const unexpectedPaths = packedPaths.filter(path => !allowedArchivePath(path));
+  if (unexpectedPaths.length > 0) {
+    throw new Error(`Unexpected files in package archive: ${unexpectedPaths.join(', ')}`);
+  }
+  const requiredPaths = [
+    'LICENSE',
+    'package.json',
+    'dist/cjs/index.js',
+    'dist/cjs/index.d.ts',
+    'dist/cjs/package.json',
+    'dist/esm/index.js',
+    'dist/esm/index.d.ts',
+  ];
+  const missingPaths = requiredPaths.filter(path => !packedPaths.includes(path));
+  if (missingPaths.length > 0) {
+    throw new Error(`Required files missing from package archive: ${missingPaths.join(', ')}`);
+  }
+  console.log(`Verified archive contents: ${packedPaths.join(', ')}`);
+
+  const archives = (await readdir(packDirectory)).filter(name => name.endsWith('.tgz'));
+  if (archives.length !== 1) throw new Error('npm pack did not produce exactly one archive.');
+  const archiveName = archives[0];
   const archive = join(packDirectory,archiveName);
 
   await writeFile(join(consumerDirectory,'package.json'),'{"private":true,"type":"module"}\n');
   npm(['install','--offline','--ignore-scripts','--no-audit','--no-fund','--no-save',
     '--package-lock=false',archive],consumerDirectory);
+  const installedPackageDirectory = join(consumerDirectory,'node_modules',sourceManifest.name);
+  const installedManifest = JSON.parse(await readFile(join(installedPackageDirectory,'package.json'),'utf8'));
+  assertNoRuntimeHooksOrDependencies(installedManifest,'Packed package.json');
+  const installedPaths = (await packageFiles(installedPackageDirectory)).sort();
+  const unexpectedInstalledPaths = installedPaths.filter(path => !allowedArchivePath(path));
+  if (unexpectedInstalledPaths.length > 0) {
+    throw new Error(`Unexpected installed package files: ${unexpectedInstalledPaths.join(', ')}`);
+  }
 
   execFileSync(process.execPath,['--input-type=module','-e',
     `import assert from 'node:assert/strict';
