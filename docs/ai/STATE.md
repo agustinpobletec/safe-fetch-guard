@@ -91,3 +91,10 @@ Owner approved ADR 0003 and Phase 2 implementation. Begin with red tests for fix
 - `npm test` now uses Node's built-in coverage reporter over production ESM output and fails below 95% lines or branches. No coverage dependency or exclusion was added. Final result: 117/117 tests; 100.00% lines, 95.39% branches, and 97.47% functions.
 - `transport.js` is the only module below 95% on branches (88.24%); its line coverage is 100%. The gate is global as specified by `docs/ai/TESTING_STRATEGY.md`; no source is excluded.
 - Added an offline tarball consumer check for ESM import, CJS require, ESM/CJS TypeScript declarations and the compile-time `headers` rejection. It passed against all 56 packed files; no runtime dependency was added.
+
+## Phase 3 CI configuration (2026-12-09)
+
+- Added `.github/workflows/ci.yml` with Node 22/24/26 on Ubuntu and Node 26 on Windows, locked `npm ci --ignore-scripts`, lint, dual build, coverage-gated tests, offline tarball verification and context validation. Workflow permissions are read-only (`contents: read`), with no secrets, `pull_request_target`, or privileged follow-up job; concurrency cancels superseded runs and each job has a timeout.
+- Pinned checkout v4.2.2 (`11bd71901bbe5b1630ceea73d27597364c9af683`), setup-node v4.4.0 (`49933ea5288caeca8642d1e84afbd3f7d6820020`) and setup-python v5.6.0 (`a26af69be951a213d495a4c3e4e4022e16d87065`) using commit refs resolved from the official GitHub API tag endpoints.
+- Local YAML tooling was unavailable (`actionlint`, PyYAML and a Ruby YAML parser were not installed), so the workflow received a manual syntax and permission review. Hosted CI has not run because the branch was not pushed; Node 22/24 remain unverified locally. Tests use loopback servers and injected DNS, but GitHub-hosted egress is not OS-firewalled.
+- `python scripts/check-context`, `python scripts/check-all`, package lint/build/tests, coverage thresholds and tarball verification passed locally on Windows with Node 26.14.0. Next: independent read-only security review; then ask the owner before any push or Phase 4 transition.
