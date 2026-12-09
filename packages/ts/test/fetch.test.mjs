@@ -95,3 +95,14 @@ test('DNS timeout prevents late dialing', async () => {
   await new Promise(resolve => setImmediate(resolve))
   assert.equal(calls,0)
 })
+test('total deadline aborts an active request', async () => {
+  let requestSignal
+  await assert.rejects(runFetch('https://fixture.example/',{timeoutMs:10},{
+    lookup:async () => [{address:'8.8.8.8',family:4}],
+    request:(_url,_peer,_method,_maximum,signal) => new Promise((_,reject) => {
+      requestSignal = signal
+      signal.addEventListener('abort',() => reject(signal.reason),{once:true})
+    })
+  }),{code:'TIMEOUT'})
+  assert.equal(requestSignal.aborted,true)
+})

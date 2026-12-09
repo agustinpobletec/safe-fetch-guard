@@ -88,6 +88,43 @@ test("TCP refusal is eligible for fallback", async () => {
   await assert.rejects(requestPeer(new URL(`http://fixture.example:${port}`), peer, "GET", 100, signal()), DialFailure);
 });
 
+test("aborting while buffering a response closes the pinned connection", async () => {
+  let received;
+  const requestStarted = new Promise((resolve) => { received = resolve; });
+  let socketClosed;
+  const connectionClosed = new Promise((resolve) => { socketClosed = resolve; });
+  const server = http.createServer((_req, res) => {
+    res.writeHead(200);
+    res.write("partial");
+    received();
+  });
+  server.once("connection", (socket) => socket.once("close", socketClosed));
+  const port = await start(server);
+  const controller = new AbortController();
+  try {
+    const pending = requestPeer(new URL(`http://fixture.example:${port}`), peer, "GET", 100, controller.signal);
+    await requestStarted;
+    controller.abort();
+    await assert.rejects(pending, {code:"ABORTED"});
+    await connectionClosed;
+  } finally { await stop(server); }
+});
+
+test("truncated compressed responses fail as protocol errors", async () => {
+  const compressed = gzipSync(Buffer.alloc(256, 65)).subarray(0, -4);
+  const server = http.createServer((_req, res) => {
+    res.writeHead(200, {"content-encoding":"gzip"});
+    res.end(compressed);
+  });
+  const port = await start(server);
+  try {
+    await assert.rejects(
+      requestPeer(new URL(`http://fixture.example:${port}`), peer, "GET", 512, signal()),
+      {code:"RESPONSE_PROTOCOL"},
+    );
+  } finally { await stop(server); }
+});
+
 test("TLS pins the peer while authenticating DNS names and IP SANs; only DNS sends SNI", async () => {
   const names = [];
   const server = https.createServer({ cert: await readFile(cert), key: await readFile(key) }, (req, res) => {
