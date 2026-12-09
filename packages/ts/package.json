@@ -32,7 +32,7 @@
     "build:resolver": "node scripts/build.mjs --resolver",
     "build:transport": "node scripts/build.mjs --transport",
     "lint": "node scripts/build.mjs --check",
-    "test": "npm run build && node --experimental-test-coverage --test-coverage-include=dist/esm/*.js --test-coverage-lines=95 --test-coverage-branches=95 --test test/*.test.mjs",
+    "test": "npm run build && node --experimental-test-coverage --test-coverage-include=dist/esm/*.js --test-coverage-lines=95 --test-coverage-branches=95 --test-coverage-functions=95 --test test/*.test.mjs",
     "test:options": "npm run build:options && node --test test/options.test.mjs",
     "test:policy": "npm run build:policy && node --test test/ip.test.mjs test/policy.test.mjs test/validate-url.test.mjs",
     "test:resolver": "npm run build:resolver && node --test test/resolver.test.mjs",

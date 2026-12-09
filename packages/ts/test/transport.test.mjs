@@ -10,6 +10,7 @@ import test from "node:test";
 import { brotliCompressSync, deflateSync, gzipSync } from "node:zlib";
 import { DialFailure, requestPeer } from "../dist/esm/transport.js";
 import { SafeFetchError } from "../dist/esm/errors.js";
+import { runFetch } from "../dist/esm/fetch.js";
 
 const peer = "127.0.0.1";
 const { version } = JSON.parse(await readFile(new URL("../package.json", import.meta.url)));
@@ -62,6 +63,66 @@ test("each pinned HTTP hop sends exactly five owned headers", async () => {
   }
 });
 
+test("runFetch does not forward response credentials across origins", async () => {
+  const seen = [];
+  const second = http.createServer((req, res) => {
+    seen.push(req.rawHeaders);
+    res.end("done");
+  });
+  const secondPort = await start(second);
+  const first = http.createServer((_req, res) => {
+    res.writeHead(302, {
+      Location: `http://other.example:${secondPort}/end`,
+      "Set-Cookie": "session=private",
+    });
+    res.end();
+  });
+  const firstPort = await start(first);
+  const names = [];
+  const requests = [];
+  try {
+    const response = await runFetch(`http://first.example:${firstPort}/`, {
+      maxRedirects: 1,
+      policy: {allowedPorts: {http: [firstPort, secondPort]}},
+    }, {
+      lookup: async name => {
+        names.push(name);
+        return [{address: "8.8.8.8", family: 4}];
+      },
+      request: (url, approvedPeer, method, maximum, requestSignal) => {
+        requests.push({href: url.href, peer: approvedPeer});
+        assert.equal(approvedPeer, "8.8.8.8");
+        return requestPeer(url, peer, method, maximum, requestSignal);
+      },
+    });
+    assert.equal(await response.text(), "done");
+    assert.deepEqual(names, ["first.example.", "other.example."]);
+    assert.deepEqual(requests, [
+      {href: `http://first.example:${firstPort}/`, peer: "8.8.8.8"},
+      {href: `http://other.example:${secondPort}/end`, peer: "8.8.8.8"},
+    ]);
+
+    const raw = seen[0];
+    assert.equal(raw.length, 10);
+    const observed = Object.fromEntries(
+      Array.from({length: 5}, (_, i) => [raw[i * 2].toLowerCase(), raw[i * 2 + 1]]),
+    );
+    assert.deepEqual(observed, {
+      host: `other.example:${secondPort}`,
+      "user-agent": `safe-fetch-guard/${version}`,
+      accept: "*/*",
+      "accept-encoding": "gzip, deflate, br",
+      connection: "close",
+    });
+    assert.equal(
+      ["authorization", "cookie", "proxy-authorization"].some(name => name in observed),
+      false,
+    );
+  } finally {
+    await Promise.all([stop(first), stop(second)]);
+  }
+});
+
 for (const [coding, encode] of Object.entries({ identity: b => b, gzip: gzipSync, deflate: deflateSync, br: brotliCompressSync })) {
   test(`${coding}: decoded cap, exact boundary and response headers`, async () => {
     const body = encode(Buffer.alloc(512, 65));
@@ -108,6 +169,35 @@ test("TCP refusal is eligible for fallback", async () => {
   const port = await start(server);
   await stop(server);
   await assert.rejects(requestPeer(new URL(`http://fixture.example:${port}`), peer, "GET", 100, signal()), DialFailure);
+});
+
+test("unknown request errors are not eligible for fallback", async () => {
+  const script = `
+    import assert from 'node:assert/strict'
+    import {EventEmitter} from 'node:events'
+    import {createRequire, syncBuiltinESMExports} from 'node:module'
+    const require = createRequire(import.meta.url)
+    const http = require('node:http')
+    let nextError
+    http.request = () => {
+      const request = new EventEmitter()
+      request.end = () => queueMicrotask(() => request.emit('error', nextError))
+      request.destroy = () => {}
+      return request
+    }
+    syncBuiltinESMExports()
+    const {DialFailure, requestPeer} = await import('./dist/esm/transport.js')
+    for (const error of [new Error('synthetic'), Object.assign(new Error('synthetic'), {code: 7})]) {
+      nextError = error
+      await assert.rejects(
+        requestPeer(new URL('http://fixture.example/'), '8.8.8.8', 'GET', 100, new AbortController().signal),
+        failure => failure.code === 'CONNECTION' && !(failure instanceof DialFailure),
+      )
+    }
+  `
+  await promisify(execFile)(process.execPath, ["--input-type=module", "-e", script], {
+    cwd: fileURLToPath(new URL("..", import.meta.url)),
+  });
 });
 
 test("invalid pinned peers and synchronous request setup failures are rejected", async () => {
@@ -264,20 +354,42 @@ test("HEAD and bodyless statuses return no body", async () => {
   } finally { await stop(server); }
 });
 
-test("excessive response headers fail with a protocol error", async () => {
-  const server = net.createServer(socket => {
-    socket.once("data",() => socket.end(
-      `HTTP/1.1 200 OK\r\nX-Oversized: ${"x".repeat(20000)}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n`,
-    ));
+for (const [position, size, accepted] of [
+  ["below", 16 * 1024 - 64, true],
+  ["above", 16 * 1024 + 64, false],
+]) {
+  test(`response header limit ${position} 16 KiB`, async () => {
+    const statusLine = "HTTP/1.1 200 OK\r\n";
+    const suffix = "Content-Length: 0\r\nConnection: close\r\n\r\n";
+    const base = `${statusLine}X-Pad: \r\n${suffix}`;
+    const paddingLength = size - Buffer.byteLength(base);
+    const responseHead = `${statusLine}X-Pad: ${"x".repeat(paddingLength)}\r\n${suffix}`;
+    assert.equal(Buffer.byteLength(responseHead), size);
+
+    const server = net.createServer(socket => {
+      socket.once("data", () => socket.end(responseHead));
+    });
+    const port = await start(server);
+    try {
+      const request = requestPeer(
+        new URL(`http://fixture.example:${port}/`),
+        peer,
+        "GET",
+        128,
+        signal(),
+      );
+      if (accepted) {
+        const {response} = await request;
+        assert.equal(response.status, 200);
+        assert.equal(await response.text(), "");
+      } else {
+        await assert.rejects(request, {code: "RESPONSE_PROTOCOL"});
+      }
+    } finally {
+      await new Promise(resolve => server.close(resolve));
+    }
   });
-  const port = await start(server);
-  try {
-    await assert.rejects(
-      requestPeer(new URL(`http://fixture.example:${port}/`),peer,"GET",128,signal()),
-      {code:"RESPONSE_PROTOCOL"},
-    );
-  } finally { await new Promise(resolve => server.close(resolve)); }
-});
+}
 
 test("slowly trickled response bytes still obey the total abort deadline", async () => {
   let interval;
@@ -335,6 +447,21 @@ test("truncated compressed responses fail as protocol errors", async () => {
       {code:"RESPONSE_PROTOCOL"},
     );
   } finally { await stop(server); }
+});
+
+test("truncated identity responses fail as protocol errors", async () => {
+  const server = net.createServer(socket => {
+    socket.once("data", () => socket.end(
+      "HTTP/1.1 200 OK\r\nContent-Length: 10\r\nConnection: close\r\n\r\nshort",
+    ));
+  });
+  const port = await start(server);
+  try {
+    await assert.rejects(
+      requestPeer(new URL(`http://fixture.example:${port}`), peer, "GET", 128, signal()),
+      {code:"RESPONSE_PROTOCOL"},
+    );
+  } finally { await new Promise(resolve => server.close(resolve)); }
 });
 
 test("TLS pins the peer while authenticating DNS names and IP SANs; only DNS sends SNI", async () => {

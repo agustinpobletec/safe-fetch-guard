@@ -74,6 +74,16 @@ test(`deterministic IP parser properties (seed 0x${SEED.toString(16)})`, () => {
       }
     });
   }
+  for (const input of [
+    "192.0.2.256",
+    "1.2.3.4.5",
+    "0xzz",
+    "1::2::3",
+    "1:2:3:4:5:6:7:8:9",
+    "fe80::1%1",
+  ]) {
+    assert.equal(parseAddress(input), undefined, `malformed address accepted: ${input}`);
+  }
 
   for (let index = 0; index < 256; index++) {
     const value = BigInt(next());

@@ -40,3 +40,25 @@ test('relative redirect resolution rejects an invalid base URL', async () => {
   const {resolveRedirect} = await policy();
   assert.throws(() => resolveRedirect('/next','not a URL'),{code:'REDIRECT'});
 });
+
+test('invalid policy shapes and URL parser failures use typed errors', async () => {
+  const {validateUrl} = await policy();
+  for (const invalidPolicy of [null, [], new Date(), {allowedSchemes: ['ftp']}]) {
+    assert.throws(
+      () => validateUrl('https://public.example/', invalidPolicy),
+      {code: 'INVALID_POLICY'},
+    );
+  }
+  assert.throws(
+    () => validateUrl('https://public.example/', {allowedSchemes: []}),
+    {code: 'SCHEME'},
+  );
+  assert.throws(
+    () => validateUrl('https://public.example/', {allowedPorts: {https: []}}),
+    {code: 'PORT'},
+  );
+  assert.throws(
+    () => validateUrl('https://public.example:99999/'),
+    {code: 'INVALID_URL'},
+  );
+});

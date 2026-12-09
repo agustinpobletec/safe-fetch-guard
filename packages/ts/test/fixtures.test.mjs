@@ -16,11 +16,32 @@ const identifiers = new Set();
 for (const item of cases) {
   assert.equal(identifiers.has(item.id),false,`duplicate fixture id: ${item.id}`);
   identifiers.add(item.id);
-  assert.match(item.source,/^https:\/\//);
+  assert.match(item.id,/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
+  assert.match(item.category,/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
+  assert.equal(typeof item.input,"string");
+  assert.ok(item.input.length > 0);
+  assert.equal(new URL(item.source).protocol,"https:");
   assert.ok(["pure","offline-transport"].includes(item.stage));
   assert.equal(item.policy,"default");
   assert.ok(["allow","deny"].includes(item.expected.decision));
-  if (item.expected.decision === "deny") assert.equal(typeof item.expected.code,"string");
+  assert.deepEqual(
+    Object.keys(item.expected).sort(),
+    item.expected.decision === "deny" ? ["code","decision"] : ["decision"],
+  );
+  if (item.expected.decision === "deny") {
+    assert.equal(typeof item.expected.code,"string");
+    assert.ok(item.expected.code.length > 0);
+  }
+  if (item.stage === "offline-transport") assert.ok(item.scenario);
+  if (item.scenario !== undefined) {
+    assert.equal(item.stage,"offline-transport");
+    assert.deepEqual(Object.keys(item.scenario).sort(),["resolverAnswers","responseStatus"]);
+    assert.ok(Array.isArray(item.scenario.resolverAnswers));
+    assert.ok(item.scenario.resolverAnswers.length > 0);
+    for (const address of item.scenario.resolverAnswers) assert.ok(isIP(address));
+    assert.ok(Number.isInteger(item.scenario.responseStatus));
+    assert.ok(item.scenario.responseStatus >= 200 && item.scenario.responseStatus <= 599);
+  }
 
   test(`${item.id}: validator and isolated transport`,async () => {
     let validatedTarget;

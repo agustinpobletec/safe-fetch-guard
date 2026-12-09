@@ -4,15 +4,15 @@ import {runFetch} from '../dist/esm/fetch.js'
 import {DialFailure} from '../dist/esm/transport.js'
 
 function harness(answers = ['8.8.8.8'], request = async () => ({response: new Response('ok')})) {
-  const names = [], peers = []
+  const names = [], peers = [], urls = []
   const deps = {
     lookup: async name => {
       names.push(name)
       return answers.map(address => ({address, family: address.includes(':') ? 6 : 4}))
     },
-    request: (...args) => { peers.push(args[1]); return request(...args) }
+    request: (...args) => { urls.push(args[0].href); peers.push(args[1]); return request(...args) }
   }
-  return {names, peers, fetch: (options, input = 'https://fixture.example/') => runFetch(input, options, deps)}
+  return {names, peers, urls, fetch: (options, input = 'https://fixture.example/') => runFetch(input, options, deps)}
 }
 
 for (const headers of [undefined, {}, {Host:'private-secret'}, null, 'private-secret']) {
@@ -31,6 +31,17 @@ for (const options of [{agent:{}},{proxy:true},{dispatcher:{}},{ca:'secret'},
     assert.deepEqual([h.names,h.peers],[[],[]])
   })
 }
+test('preserves an allowed non-default port through the connector', async () => {
+  const h = harness()
+  const response = await h.fetch(
+    {policy:{allowedPorts:{https:[8443]}}},
+    'https://fixture.example:8443/path?q=1'
+  )
+  assert.equal(response.status,200)
+  assert.deepEqual(h.names,['fixture.example.'])
+  assert.deepEqual(h.peers,['8.8.8.8'])
+  assert.deepEqual(h.urls,['https://fixture.example:8443/path?q=1'])
+})
 test('mixed DNS defaults to reject; filter retries approved peers only', async () => {
   const addresses = ['8.8.8.8','127.0.0.1','1.1.1.1']
   const h = harness(addresses, async (_, peer) => {
@@ -77,6 +88,19 @@ test('downgrade before second lookup; same-origin redirects consume budget', asy
     await assert.rejects(h.fetch({maxRedirects:3}),{code})
     assert.equal(h.names.length,n)
   }
+})
+test('allows an HTTP-to-HTTPS redirect and validates the new hop', async () => {
+  const visited = []
+  let calls = 0
+  const h = harness(undefined,async url => {
+    visited.push(url.href)
+    return ++calls === 1
+      ? {location:'https://other.example/secure'}
+      : {response:new Response('ok')}
+  })
+  assert.equal((await h.fetch({maxRedirects:1},'http://fixture.example/')).status,200)
+  assert.deepEqual(h.names,['fixture.example.','other.example.'])
+  assert.deepEqual(visited,['http://fixture.example/','https://other.example/secure'])
 })
 test('redirect to a new hostname resolves and validates that hop', async () => {
   const visited = []
