@@ -104,7 +104,7 @@ Each row links to regression evidence in the source repository. These controlled
 - Version 0.1.0 supports `GET` and `HEAD`; it does not support `POST`, request bodies, or caller-provided headers.
 - The client connects directly and ignores proxy environment variables. Transparent proxies, network address translation, service meshes, and egress routing can alter the effective path. See the [transport tests](https://github.com/agustinpobletec/safe-fetch-guard/blob/main/packages/ts/test/transport.test.mjs).
 - The built-in NAT64 rule covers the well-known prefix. Operators must configure their own supported RFC 6052 prefix layouts; unknown DNS64/NAT64 or private translation paths require network-specific controls. See [ADR 0002](https://github.com/agustinpobletec/safe-fetch-guard/blob/main/docs/decisions/0002-network-policy-and-limits.md).
-- It cannot make a public relay safe, limit total application concurrency or aggregate memory, validate fetched content, or replace outbound firewall/egress policy. Read the [security model](https://github.com/agustinpobletec/safe-fetch-guard/blob/main/docs/SECURITY_MODEL.md) and [full design limits](https://github.com/agustinpobletec/safe-fetch-guard/blob/main/DESIGN.md#residual-risks-and-exclusions).
+- It cannot make a public relay safe, limit total application concurrency or aggregate memory, validate fetched content, or replace outbound firewall/egress policy. Read the [security model](https://github.com/agustinpobletec/safe-fetch-guard/blob/main/docs/SECURITY_MODEL.md) and [full design limits](https://github.com/agustinpobletec/safe-fetch-guard/blob/main/docs/ai/THREAT_MODEL.md#residual-risks-and-exclusions).
 
 ## When to use this library
 

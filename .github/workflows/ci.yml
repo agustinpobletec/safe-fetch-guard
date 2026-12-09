@@ -51,19 +51,5 @@ jobs:
       - name: Install locked development dependencies
         working-directory: packages/ts
         run: ${{ matrix.npm-command }} ci --ignore-scripts
-      - name: Lint TypeScript
-        working-directory: packages/ts
-        run: ${{ matrix.npm-command }} run lint
-      - name: Build ESM, CJS and declarations
-        working-directory: packages/ts
-        run: ${{ matrix.npm-command }} run build
-      - name: Run offline tests with coverage thresholds
-        working-directory: packages/ts
-        run: ${{ matrix.npm-command }} test
-      - name: Verify the packed ESM, CJS and type entry points offline
-        working-directory: packages/ts
-        run: ${{ matrix.npm-command }} run verify:pack
-      - name: Validate repository context
-        run: python scripts/check-context
-      - name: Validate documentation links and package defaults
-        run: python scripts/check-docs
+      - name: Run repository and package checks
+        run: python scripts/check-all

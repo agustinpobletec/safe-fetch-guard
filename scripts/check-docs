@@ -36,6 +36,30 @@ def fail(errors):
         sys.exit("\n".join(errors))
 
 
+def markdown_anchors(text):
+    anchors = set(re.findall(r'<a\s+(?:id|name)=["\']([^"\']+)', text))
+    fence = None
+    for line in text.splitlines():
+        marker = FENCE.match(line)
+        if marker:
+            token, tail = marker.groups()
+            if fence is None:
+                fence = token
+            elif token[0] == fence[0] and len(token) >= len(fence) and not tail:
+                fence = None
+            continue
+        heading = re.match(r"^ {0,3}#{1,6}\s+(.+?)\s*#*\s*$", line) if fence is None else None
+        if heading:
+            slug = re.sub(r"[^\w -]", "", heading.group(1).lower()).replace(" ", "-")
+            candidate = slug
+            suffix = 0
+            while candidate in anchors:
+                suffix += 1
+                candidate = f"{slug}-{suffix}"
+            anchors.add(candidate)
+    return anchors
+
+
 def markdown_links(path, text):
     for match in (*LINK.finditer(text), *REFERENCE.finditer(text)):
         raw = match.group(1).strip()
@@ -44,11 +68,15 @@ def markdown_links(path, text):
         else:
             raw = re.split(r"\s+[\"']", raw, maxsplit=1)[0]
         parsed = urlsplit(raw)
-        if parsed.scheme or parsed.netloc or not parsed.path:
+        if parsed.scheme or parsed.netloc:
             continue
-        target = (path.parent / unquote(parsed.path)).resolve()
-        if not target.exists():
+        target = (path.parent / unquote(parsed.path)).resolve() if parsed.path else path
+        if not target.is_relative_to(ROOT) or not target.exists():
             yield raw
+        elif parsed.fragment and target.suffix.lower() == ".md":
+            target_text = text if target == path else target.read_text(encoding="utf-8")
+            if unquote(parsed.fragment) not in markdown_anchors(target_text):
+                yield raw
 
 
 def executable_snippets(text):
@@ -119,6 +147,7 @@ def main():
 
     expected_keys = keys(options_source, "SafeFetchOptions") | keys(policy_source, "UrlPolicy")
     executable_count = 0
+    readme_rows = {}
     for path in sorted(set(DOCS)):
         relative = path.relative_to(ROOT).as_posix()
         try:
@@ -132,9 +161,10 @@ def main():
                     errors.append(f"{relative}:{number}: TODO must be labeled TODO(owner): or TODO(maintainer):")
             if path in {ROOT / "README.md", PACKAGE_DIR / "README.md"}:
                 table = text.split("## Options and defaults", 1)[1].split("## Errors", 1)[0]
-                documented = set(re.findall(r"^\|\s*`(\w+)`\s*\|", table, re.MULTILINE))
-                if documented != expected_keys:
-                    errors.append(f"{relative}: option rows differ from source: {sorted(documented ^ expected_keys)}")
+                rows = dict(re.findall(r"^\|\s*`(\w+)`\s*\|\s*([^|]+?)\s*\|", table, re.MULTILINE))
+                readme_rows[relative] = rows
+                if rows.keys() != expected_keys:
+                    errors.append(f"{relative}: option rows differ from source: {sorted(rows.keys() ^ expected_keys)}")
                 for option, expected in defaults.items():
                     if readme_default(text, option) != expected:
                         errors.append(
@@ -167,6 +197,9 @@ def main():
                     temporary_path.unlink(missing_ok=True)
         except (OSError, ValueError, KeyError) as exc:
             errors.append(f"{relative}: {exc}")
+
+    if readme_rows.get("README.md") != readme_rows.get("packages/ts/README.md"):
+        errors.append("README option defaults differ")
 
     for path in sorted((ROOT / "docs/examples/src").glob("*.mjs")):
         result = subprocess.run(["node", "--check", str(path)], capture_output=True, text=True)
