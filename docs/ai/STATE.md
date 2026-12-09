@@ -85,3 +85,9 @@ Owner approved ADR 0003 and Phase 2 implementation. Begin with red tests for fix
 - Added local-server regressions for connected peer, exact per-hop headers and credential absence, HTTP response coding and header edge cases, decompression limits, header-size limits, slow-byte deadlines, HEAD/bodyless responses, early TCP fallback versus post-request failure, TLS name/SNI and trust, protocol upgrades, abort races, and ignored proxy environment variables.
 - Ran and reverted six focused control mutations: disabling special-address blocking failed `aws-imds-ipv4`; adding Authorization failed the exact-header test; disabling TLS verification failed the untrusted-certificate test; disabling the decoded-byte cap failed the gzip bomb test; retrying all request errors failed the one-snapshot fallback test; and allowing HTTPS-to-HTTP redirects failed the downgrade test. Each mutation produced the intended failing assertion; production sources were restored before the passing final run.
 - No live target or fixture-provided destination is contacted; transport tests use loopback servers and corpus tests use injected resolver/connector doubles.
+
+## Phase 3 coverage and archive verification (2026-12-09)
+
+- `npm test` now uses Node's built-in coverage reporter over production ESM output and fails below 95% lines or branches. No coverage dependency or exclusion was added. Final result: 117/117 tests; 100.00% lines, 95.39% branches, and 97.47% functions.
+- `transport.js` is the only module below 95% on branches (88.24%); its line coverage is 100%. The gate is global as specified by `docs/ai/TESTING_STRATEGY.md`; no source is excluded.
+- Added an offline tarball consumer check for ESM import, CJS require, ESM/CJS TypeScript declarations and the compile-time `headers` rejection. It passed against all 56 packed files; no runtime dependency was added.

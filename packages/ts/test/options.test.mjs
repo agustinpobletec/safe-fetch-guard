@@ -61,3 +61,9 @@ test('accepts only native AbortSignal values', () => {
   assert.equal(snapshotOptions({signal: new AbortController().signal}).signal instanceof AbortSignal, true);
   assert.throws(() => snapshotOptions({signal: {aborted: false}}), {code: 'INVALID_POLICY'});
 });
+
+test('accepts null-prototype options and rejects inherited or unclonable data', () => {
+  assert.equal(snapshotOptions(Object.create(null)).method, 'GET');
+  assert.throws(() => snapshotOptions(Object.create({method: 'GET'})), {code: 'INVALID_POLICY'});
+  assert.throws(() => snapshotOptions({policy: {allowedSchemes: () => ['https']}}), {code: 'INVALID_POLICY'});
+});

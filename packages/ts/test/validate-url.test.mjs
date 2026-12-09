@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {validateUrl} from '../dist/esm/policy.js';
+import {addressAllowed,validateUrl} from '../dist/esm/policy.js';
 
 test('canonicalizes an absolute URL without retaining fragments or mutable state', () => {
   const result = validateUrl('HTTPS://PUBLIC.example.:443/a?q=1#fragment');
@@ -39,6 +39,12 @@ test('rejects malformed, ambiguous, credentialed and non-public destinations', (
   }
 });
 
+test('rejects empty and non-string URL inputs with the public validation error', () => {
+  for (const input of ['',null,undefined]) {
+    assert.throws(() => validateUrl(input),{code:'INVALID_URL'});
+  }
+});
+
 test('applies scheme, port and exact host restrictions independently', () => {
   const policy = {
     allowedSchemes: ['https'],
@@ -49,6 +55,13 @@ test('applies scheme, port and exact host restrictions independently', () => {
   assert.throws(() => validateUrl('http://api.example:80/', policy), {code: 'SCHEME'});
   assert.throws(() => validateUrl('https://api.example/', policy), {code: 'PORT'});
   assert.throws(() => validateUrl('https://evil.api.example:8443/', policy), {code: 'HOST'});
+});
+
+test('host allow and deny rules are exact and survive translated-address normalization', () => {
+  assert.throws(() => validateUrl('https://api.example/',{denylist:{hosts:['api.example']}}),{code:'HOST'});
+  assert.throws(() => validateUrl('https://api.example/',{allowlist:{hosts:['other.example']}}),{code:'HOST'});
+  assert.equal(addressAllowed('8.8.8.8',{denylist:{hosts:['8.8.8.8']}}),false);
+  assert.equal(addressAllowed('::ffff:8.8.8.8',{denylist:{hosts:['8.8.8.8']}}),false);
 });
 
 test('rejects invalid policy structures before returning a URL', () => {
