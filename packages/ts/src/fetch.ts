@@ -1,16 +1,16 @@
 import {lookup} from 'node:dns/promises'
-import {isIP} from 'node:net'
 import {SafeFetchError} from './errors.js'
-import {addressAllowed, resolveRedirect, validateUrl} from './policy.js'
-import type {UrlPolicy} from './policy.js'
+import {resolveRedirect, validateUrl} from './policy.js'
 import {snapshotOptions} from './options.js'
 import type {SafeFetchOptions} from './options.js'
+import {resolvePeers} from './resolver.js'
+import type {AddressResolver} from './resolver.js'
 import {DialFailure, requestPeer} from './transport.js'
 
 export type {SafeFetchOptions} from './options.js'
 
 interface Dependencies {
-  lookup(name: string): Promise<{address: string, family: number}[]>
+  lookup: AddressResolver
   request: typeof requestPeer
 }
 
@@ -40,22 +40,8 @@ export async function runFetch(input: string, options: SafeFetchOptions, deps: D
       check()
       const target = validateUrl(current,config.policy)
       const url = new URL(target.href)
-      let candidates = [target.hostname]
-      if (target.hostKind === 'dns') {
-        let answers
-        try { answers = await deps.lookup(target.hostname + '.') }
-        catch { throw new SafeFetchError('DNS') }
-        check()
-        candidates = []
-        for (const {address,family} of answers) {
-          if ((family !== 4 && family !== 6) || isIP(address) !== family || address.includes('%'))
-            throw new SafeFetchError('DNS')
-          if (addressAllowed(address,config.policy)) candidates.push(address)
-          else if (config.policy.mixedDnsAnswers !== 'filter') throw new SafeFetchError('ADDRESS')
-        }
-        if (!answers.length) throw new SafeFetchError('DNS')
-        if (!candidates.length) throw new SafeFetchError('ADDRESS')
-      }
+      const candidates = await resolvePeers(target,config.policy,deps.lookup)
+      check()
       let next: string | undefined
       for (const peer of new Set(candidates)) {
         check()

@@ -9,11 +9,13 @@ const projects = mode === '--policy'
   ? ['tsconfig.policy.json']
   : mode === '--options'
     ? ['tsconfig.options.json']
+  : mode === '--resolver'
+    ? ['tsconfig.resolver.json']
   : mode === '--check'
     ? ['tsconfig.esm.json', 'tsconfig.cjs.json']
     : ['tsconfig.esm.json', 'tsconfig.cjs.json'];
 
-if (mode !== undefined && !['--policy', '--options', '--check'].includes(mode)) {
+if (mode !== undefined && !['--policy', '--options', '--resolver', '--check'].includes(mode)) {
   process.stderr.write(`Unknown build mode: ${mode}\n`);
   process.exitCode = 2;
 } else {
@@ -31,7 +33,7 @@ if (mode !== undefined && !['--policy', '--options', '--check'].includes(mode)) 
     }
   }
 
-  if (!process.exitCode && !['--policy', '--options', '--check'].includes(mode)) {
+  if (!process.exitCode && !['--policy', '--options', '--resolver', '--check'].includes(mode)) {
     const cjs = new URL('../dist/cjs/', import.meta.url);
     mkdirSync(cjs, {recursive: true});
     writeFileSync(new URL('package.json', cjs), '{"type":"commonjs"}\n');
