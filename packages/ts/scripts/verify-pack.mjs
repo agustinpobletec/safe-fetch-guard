@@ -52,6 +52,7 @@ const productionModules = [
 ];
 const expectedArchivePaths = new Set([
   'LICENSE',
+  'README.md',
   'package.json',
   'dist/cjs/package.json',
   ...['cjs','esm'].flatMap(format =>
@@ -119,29 +120,30 @@ try {
     throw new Error(`Required installed package files missing: ${missingInstalledPaths.join(', ')}`);
   }
 
+  const packageName = JSON.stringify(sourceManifest.name);
   execFileSync(process.execPath,['--input-type=module','-e',
     `import assert from 'node:assert/strict';
-     import * as api from 'safe-fetch-guard';
+     import * as api from ${packageName};
      assert.deepEqual(Object.keys(api).sort(),['SafeFetchError','safeFetch','validateUrl']);
      assert.equal(api.validateUrl('https://8.8.8.8/').hostname,'8.8.8.8');`,
   ],{cwd:consumerDirectory,stdio:'inherit'});
 
   execFileSync(process.execPath,['-e',
     `const assert=require('node:assert/strict');
-     const api=require('safe-fetch-guard');
+     const api=require(${packageName});
      assert.deepEqual(Object.keys(api).sort(),['SafeFetchError','safeFetch','validateUrl']);
      assert.equal(api.validateUrl('https://8.8.8.8/').hostname,'8.8.8.8');`,
   ],{cwd:consumerDirectory,stdio:'inherit'});
 
   await Promise.all([
     writeFile(join(consumerDirectory,'esm-consumer.mts'),
-      `import {safeFetch, validateUrl} from 'safe-fetch-guard';\n`+
+      `import {safeFetch, validateUrl} from ${packageName};\n`+
       `validateUrl('https://8.8.8.8/');\n`+
       `safeFetch('https://8.8.8.8/', {method:'HEAD'});\n`+
       `// @ts-expect-error caller-controlled headers are unsupported\n`+
       `safeFetch('https://8.8.8.8/', {headers:{}});\n`),
     writeFile(join(consumerDirectory,'cjs-consumer.cts'),
-      `import api = require('safe-fetch-guard');\n`+
+      `import api = require(${packageName});\n`+
       `api.validateUrl('https://8.8.8.8/');\n`+
       `api.safeFetch('https://8.8.8.8/', {method:'GET'});\n`+
       `// @ts-expect-error caller-controlled headers are unsupported\n`+

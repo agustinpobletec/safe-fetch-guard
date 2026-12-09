@@ -4,7 +4,7 @@ Last updated: 2026-12-09
 
 ## Current phase
 
-Phase 3 is closed on `main` after the owner accepted the green `phase-3-tests` matrix as validation for Phases 2 and 3. The branch diff received an independent read-only review with no critical or high findings. Phase 4 is authorized and active on `phase-4-supply-chain`.
+Phases 1–4 are complete on `main`. Phase 5 documentation has been merged into `main` with owner approval. Phase 6 awaits separate authorization.
 
 ## Completed tasks
 
@@ -184,4 +184,26 @@ Owner approved ADR 0003 and Phase 2 implementation. Begin with red tests for fix
 - After the merge activated Dependabot, its npm and GitHub Actions update runs completed successfully. npm Dependabot opened [PR #1](https://github.com/agustinpobletec/safe-fetch-guard/pull/1), a major TypeScript update from 5.9.3 to 7.0.2. Its four CI matrix jobs failed at lint with `TS5108: Option 'moduleResolution=node10' has been removed`; this is an unreviewed Dependabot PR, not a failure on `main`. No changes were made to or merged from that PR.
 - Read-only registry checks on 2026-12-09 found `safe-fetch-guard` unpublished (npm reports 2026-08-04T13:25:10Z); `safe-fetch-guard@0.1.0` returns the same package-level unpublished response, so the exact historical use of version 0.1.0 is unknown. `ssrf-safe-fetch` exists at 0.1.0. The scoped candidate and `safe-fetch-ssrf` return ordinary E404 responses; `npm view` does not prove that either name is claimable. No package name or version was changed.
 - npm's [official unpublish policy](https://docs.npmjs.com/policies/unpublish/) says a `package@version` that was ever used can never be reused, even after unpublishing, and a fully unpublished package cannot receive new versions for 24 hours. That interval has elapsed for the recorded unpublish date, but the registry response cannot establish whether version 0.1.0 was previously used or guarantee the name is currently claimable.
-- The final recorded npm registry observations and limits are above. No tags were created, no npm package was published, the repository remains private, and Phase 5 has not started. Next owner action: review the failing major-version Dependabot PR; continue with manual repository protections and release prerequisites in [Maintainer Setup](../MAINTAINER_SETUP.md).
+- The final recorded Phase 4 npm registry observations and limits are above. No tags were created, no npm package was published, and the repository remains private. The owner must close or otherwise disposition the failing major-version Dependabot PR; continue with manual repository protections and release prerequisites in [Maintainer Setup](../MAINTAINER_SETUP.md).
+
+## Phase 5 entry and package-name decision (2026-12-09)
+
+- The owner authorized Phase 5 on `phase-5-docs`, based on current `main`; the worktree was clean before branching. The latest hosted `main` CI run [48234336490](https://github.com/agustinpobletec/safe-fetch-guard/actions/runs/48234336490) succeeded. Scorecard and CodeQL were skipped for the private repository. Dependency Review has no push-to-main run because it is pull-request-only; its visibility-gated run on the prior Dependabot PR was skipped. Release has no push-to-main run because it is tag/manual-dispatch-only.
+- `npm view @agustinpobletec/safe-fetch-guard name version --json` returned E404 on 2026-12-09: the registry reports that the package could not be found or the caller lacks permission. This does not prove availability or scope ownership. Per the owner's selected identity, the TypeScript manifest and lockfile now use the scoped name; the maintainer must verify npm account/organization scope access before a release.
+- Added ADR 0007 for the scoped package identity, updated the archive consumer checks to derive ESM/CJS/type imports from package metadata, and added a Dependabot ignore for TypeScript major updates. The roadmap now tracks TS7 `moduleResolution=node10`/TS5108 compatibility as a separate maintenance task. The PR #1 remains open and must be closed by the owner after deciding its disposition.
+- Initial package-name check: lockfile regeneration completed in `packages/ts` with `npm install --package-lock-only --ignore-scripts`; archive verification was completed in the Phase 5 audit below.
+
+## Phase 5 handoff
+
+- **Done.** Audited Copilot's uncommitted work from the local branch at `f621d86`. The root has no npm manifest or lockfile. The TypeScript manifest and both lockfile name fields agree. Added scoped package and TypeScript major-update decisions, user and contributor guides, security model, architecture, changelog, templates, examples and documentation checking.
+- **Done.** The independent read-only review found an incomplete example install gate, options listed at the wrong level and links that would break in the npm archive. Fixed those findings, made the option and error descriptions match the implementation, and checked local Markdown targets and anchors. No critical security finding was reported.
+- **Verification.** Windows Node 26.14.0 passed context (36 files), documentation (43 Markdown files, two README snippets and the example module syntax checks), lint, build and offline package verification. The dry-run archive name was `agustinpobletec-safe-fetch-guard-0.1.0.tgz`. The CycloneDX root PURL and bom-ref matched the scoped manifest and listed zero runtime components. The local full run stalled on transport cases. A standalone loopback connection returned `EACCES`; a focused transport case returned `CONNECTION`. No local full-suite pass is claimed.
+- **Done.** [Phase 5 branch CI](https://github.com/agustinpobletec/safe-fetch-guard/actions/runs/48241215000) passed `python scripts/check-all` on Ubuntu with Node 22, 24 and 26 and on Windows with Node 26. Each job passed all 126 tests in both coverage passes. The merge uses [main CI](https://github.com/agustinpobletec/safe-fetch-guard/actions?query=branch%3Amain) for post-merge validation because this local environment blocks loopback connections.
+- **Siguiente paso.** The owner closes Dependabot PR #1 and completes the private conduct reporting contact and npm scope ownership before inviting external contributors or releasing. The first publication and workflow activation remain owner-controlled.
+
+### Decisiones y dudas para el propietario
+
+- Reviewed a copy of the original worktree and used the GitHub branch API for verified changes because the supplied directory was empty, the original checkout was outside writable roots, and local Git could neither write its index nor resolve GitHub. The original Copilot worktree remains available for comparison.
+- Used syntax-only example checks under ADR 0008. The alternative was an isolated framework package with its own verified lockfile. Copilot left that lockfile missing, and the registry was unavailable locally. Express, Fastify and the Next.js handler are not executed in CI. Framework runtime compatibility remains unverified.
+- Kept the comparison neutral because verified behavior for competing packages was insufficient for the claims proposed. The alternative was to add a versioned comparison after obtaining direct evidence.
+- Used a labeled owner placeholder for conduct reports because the private contact is unverified. The alternative is an owner-confirmed private channel.

@@ -6,6 +6,8 @@ labels: ''
 assignees: ''
 ---
 
+Do not use this template for a suspected vulnerability. Follow [SECURITY.md](../../SECURITY.md), and do not post sensitive details publicly.
+
 ## Context and impact
 
 Name the affected user or contributor and the current behavior. Link the relevant phase, document or approved decision.
