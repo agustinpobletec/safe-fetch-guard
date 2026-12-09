@@ -56,10 +56,24 @@ This is a manual prerequisite; the workflow cannot protect an environment that h
 
 1. Open **Settings** → **Environments** → **New environment** and name it exactly `npm-release`.
 2. Add the intended required reviewer(s), and restrict deployments to version tags such as `v*`. If the plan does not offer protection rules for this private repository, keep npm publication disabled until an adequate protected environment is available.
-3. After the package name is confirmed and the repository is public, open the package settings on npmjs.com → **Trusted publishing**. Add GitHub Actions with owner `agustinpobletec`, repository `safe-fetch-guard`, workflow filename `release.yml`, and environment `npm-release`.
-4. Only when publishing is authorized, set repository variable `NPM_TRUSTED_PUBLISHING_ENABLED` to `true` under **Settings** → **Secrets and variables** → **Actions** → **Variables**. Do not add an npm access token.
+3. npm requires account-level two-factor authentication to manage trusted publishing. Sign in at npmjs.com, click your profile picture → **Account** → **Two-Factor Authentication** → **Enable 2FA**, then save the recovery codes somewhere private and separate from your second-factor device.
+4. A package must already exist on npm before its trusted publisher can be configured. The last read-only `npm view safe-fetch-guard name version --json` returned `E404: Unpublished on 2026-08-04`, so package availability and settings access remain unverified. Do not create a placeholder package or use a token-based workaround; the owner must explicitly approve and document a bootstrap procedure first.
+5. After that prerequisite is resolved and the repository is public, open the package settings on npmjs.com → **Trusted publishing**. Add GitHub Actions with owner `agustinpobletec`, repository `safe-fetch-guard`, workflow filename `release.yml`, and environment `npm-release`.
+6. Only when publishing is authorized, set repository variable `NPM_TRUSTED_PUBLISHING_ENABLED` to `true` under **Settings** → **Secrets and variables** → **Actions** → **Variables**. Do not add an npm access token.
+7. After trusted publishing is configured, open the npm package **Settings** → **Publishing access** and select **Require two-factor authentication and disallow tokens**. This blocks traditional token publishing while leaving OIDC trusted publishing available.
 
-npm trusted publishing uses short-lived OIDC credentials and requires a GitHub-hosted runner and npm CLI 11.5.1 or later. npm's [trusted publisher guide](https://docs.npmjs.com/trusted-publishers/) explains the one-time setup. The first successful publish must happen within two days of creating a trusted publisher configuration.
+npm trusted publishing uses short-lived OIDC credentials and requires a GitHub-hosted runner and npm CLI 11.5.1 or later. npm's [trusted publisher guide](https://docs.npmjs.com/trusted-publishers/) explains the one-time setup and [automatic provenance conditions](https://docs.npmjs.com/trusted-publishers/#automatic-provenance-generation); provenance is not generated from a private repository. The first successful publish must happen within two days of creating a trusted publisher configuration. See npm's [2FA setup guide](https://docs.npmjs.com/configuring-two-factor-authentication/) for recovery guidance.
+
+## Protect release tags
+
+The workflow compares the tag commit across verification and publication, but a tag could still be moved after a workflow check. Add a tag ruleset to prevent that:
+
+1. Open repository **Settings** → **Rulesets** → **New ruleset** → **New tag ruleset**.
+2. Name it `Protect version tags` and target `v*.*.*`.
+3. Under **Tag protections**, restrict updates and deletions. If restricting creation is available, allow only the trusted maintainer(s).
+4. Save the ruleset as **Active** and confirm the owner can still create an authorized version tag.
+
+Ruleset availability and enforcement depend on the repository plan. If this protection cannot be enabled, keep the residual tag-movement risk in mind and do not treat the workflow checks as an immutable-tag guarantee. See [GitHub's tag ruleset instructions](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/creating-rulesets-for-a-repository).
 
 ## Account protection
 
