@@ -1,14 +1,16 @@
 # Supply chain checklist
 
-Planned controls for Phase 4 onward. The release engineer records the date, artifact or settings evidence, and remaining exceptions for each item.
+Status recorded for Phase 4 on 2026-12-09. "Hecho" means the repository change or local check has evidence; it does not mean a hosted workflow or GitHub setting was verified. "Preparado" requires a later event or repository visibility change. "Manual" requires an owner setting or decision.
 
-- [ ] Pin third-party GitHub Actions to reviewed full commit SHAs and retain the upstream version as a comment. Review pin updates and transitive tools.
-- [ ] Set workflow token permissions to the minimum per job. Keep untrusted pull requests separate from privileged jobs and secrets.
-- [ ] Configure Dependabot or Renovate for development dependencies and action pins. Review changes to manifests and lockfiles together.
-- [ ] Configure CodeQL and OpenSSF Scorecard. Triage findings with owners and document check applicability.
-- [ ] Require protected branches or rulesets, status checks and independent review. Verify actual hosted settings.
-- [ ] Configure npm provenance and PyPI trusted publishing with restricted identities and release environments. Verify published attestations against the built artifact.
-- [ ] Generate an SBOM from the release contents. Sign releases, record digests and verify signatures through an independent consumer path.
-- [ ] Publish SECURITY.md with a maintained private reporting channel and response expectations.
-- [ ] Apply for an OpenSSF Best Practices badge when supporting evidence exists. Display the awarded status accurately.
-- [ ] Check registry archives, license, exports and packaging contents before release. Preserve the release evidence and rollback or deprecation procedure.
+- **Hecho (static evidence):** Third-party GitHub Actions are pinned to full commit SHAs, with upstream versions in comments. Tag refs were checked through the official GitHub API and annotated tags resolved to commit objects. Hosted execution of the new workflows remains unverified.
+- **Hecho (static evidence):** Workflow permissions default to `contents: read`; elevated scopes appear only on jobs that publish Scorecard results or a GitHub/npm release. Timeouts and concurrency controls are set. No `pull_request_target`, long-lived token, or secret is used.
+- **Preparado:** Dependabot is scheduled weekly for TypeScript npm dependencies and GitHub Actions. No pip entry exists because `packages/py` has no Python dependency manifest. Confirm generated update PRs after the configuration is active on the default branch.
+- **Preparado (public):** CodeQL and dependency review are gated to public repositories. Scorecard publishes results for public repositories; its private SARIF path needs GitHub Code Security and `SCORECARD_PRIVATE_GHAS_ENABLED=true`. No hosted analysis run has been verified.
+- **Manual (plan-dependent):** Protect `main` with a ruleset or branch protection, required CI checks, pull requests, and force-push blocking. Private ruleset availability depends on the GitHub plan; see [Maintainer Setup](../MAINTAINER_SETUP.md).
+- **Preparado (public/manual):** npm package metadata requests public access and provenance; the release workflow uses OIDC, a `npm-release` environment, explicit confirmation, repository checks, and npm CLI 11.5.1+. The owner must make the repository public, configure npm trusted publishing and environment approval, and authorize a release. No package has been published by this workflow. PyPI trusted publishing is deferred until the Python package exists.
+- **Preparado:** The release workflow generates an npm CycloneDX SBOM and SHA-256 checksum file and attaches them to a draft GitHub release. npm provenance is intended to attest the npm tarball at publication. The SBOM and GitHub release attachments do not currently have a separate signature; SHA-256 alone is not a signature.
+- **Hecho (documented, channel pending):** `SECURITY.md` defines scope, latest-release-only support, and a 10-business-day acknowledgement target. GitHub Private Vulnerability Reporting is not active while the repository is private; enable it after making the repository public.
+- **Manual (future):** Apply for an OpenSSF Best Practices badge only after the project meets its current criteria; do not display an unawarded badge.
+- **Hecho (local evidence):** `npm run verify:pack` checks a strict allowlist, Apache-2.0 license inclusion, absence of tests/development files/runtime dependencies/install hooks, and ESM, CJS, and type consumers. The lockfile is `packages/ts/package-lock.json`, and CI uses `npm ci --ignore-scripts`. Preserve CI and release artifacts when an authorized release occurs.
+
+Related references: [GitHub security features](https://docs.github.com/en/code-security/getting-started/github-security-features), [npm trusted publishing](https://docs.npmjs.com/trusted-publishers/), [npm provenance](https://docs.npmjs.com/generating-provenance-statements/), and [npm signature verification](https://docs.npmjs.com/cli/v11/commands/npm-audit/).
