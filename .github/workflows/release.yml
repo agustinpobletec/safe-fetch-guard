@@ -1,0 +1,115 @@
+name: Prepare and publish release
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+  workflow_dispatch:
+    inputs:
+      publish_confirmation:
+        description: Enter exactly PUBLISH followed by the selected version tag (for example, PUBLISH v1.2.3).
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: Build and verify release artifacts
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    steps:
+      # actions/checkout v7.0.1; tag ref resolves directly to a commit.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      # actions/setup-node v7.2.0; tag ref resolves directly to a commit.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: packages/ts/package-lock.json
+      - name: Install locked development dependencies
+        working-directory: packages/ts
+        run: npm ci --ignore-scripts
+      - name: Lint, build, test and verify package contents
+        working-directory: packages/ts
+        run: |
+          npm run lint
+          npm run build
+          npm test
+          npm run verify:pack
+      - name: Create tarball, SBOM and digest file
+        working-directory: packages/ts
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/release-assets"
+          version="$(node -p "require('./package.json').version")"
+          npm pack --ignore-scripts --pack-destination "$RUNNER_TEMP/release-assets"
+          npm sbom --omit=dev --sbom-format=cyclonedx > "$RUNNER_TEMP/release-assets/safe-fetch-guard-$version.cdx.json"
+          cd "$RUNNER_TEMP/release-assets"
+          sha256sum ./* > SHA256SUMS.txt
+      # actions/upload-artifact v7.0.2; tag ref resolves directly to a commit.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: release-assets
+          path: ${{ runner.temp }}/release-assets/*
+          if-no-files-found: error
+          retention-days: 14
+
+  publish:
+    name: Publish after explicit authorization
+    needs: verify
+    if: ${{ github.event_name == 'workflow_dispatch' && github.event.repository.visibility == 'public' && github.repository == 'agustinpobletec/safe-fetch-guard' && github.repository_owner == 'agustinpobletec' && github.ref_type == 'tag' && startsWith(github.ref_name, 'v') && inputs.publish_confirmation == format('PUBLISH {0}', github.ref_name) && vars.NPM_TRUSTED_PUBLISHING_ENABLED == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: npm-release
+    permissions:
+      contents: write
+      id-token: write
+    steps:
+      # actions/download-artifact v8.0.2; tag ref resolves directly to a commit.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: release-assets
+          path: release-assets
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # actions/setup-node v7.2.0
+        with:
+          node-version: 26
+      - name: Verify the selected tag matches the package version
+        run: |
+          set -euo pipefail
+          version="$(node -p "require('./packages/ts/package.json').version")"
+          test "$GITHUB_REF_NAME" = "v$version"
+          shopt -s nullglob
+          archives=(release-assets/*.tgz)
+          test "${#archives[@]}" -eq 1
+          test -f release-assets/SHA256SUMS.txt
+          cd release-assets
+          sha256sum --check SHA256SUMS.txt
+      - name: Create a draft GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" --draft --verify-tag --generate-notes --repo "$GITHUB_REPOSITORY"
+      - name: Attach the tarball, SBOM and digests to the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$GITHUB_REF_NAME" release-assets/* --repo "$GITHUB_REPOSITORY"
+      - name: Publish to npm using trusted publishing and provenance
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          archives=(release-assets/*.tgz)
+          npm publish "${archives[0]}" --access public --provenance
+      - name: Publish the GitHub release after npm succeeds
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release edit "$GITHUB_REF_NAME" --draft=false --repo "$GITHUB_REPOSITORY"

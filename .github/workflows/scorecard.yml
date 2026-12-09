@@ -1,0 +1,86 @@
+name: Scorecard
+
+on:
+  branch_protection_rule:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "15 14 * * 0"
+
+permissions: {}
+
+cache-mode: none
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  public-analysis:
+    name: Public repository analysis and result publication
+    if: ${{ github.event.repository.visibility == 'public' && github.event.repository.default_branch == github.ref_name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+      security-events: write
+    steps:
+      # actions/checkout v7.0.1; tag ref resolves directly to a commit.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      # ossf/scorecard-action v2.6.0; annotated tag resolved to this commit.
+      - uses: ossf/scorecard-action@23f22cd43608bae7a1f1fa2603d7314dee9538a5
+        id: scorecard
+        with:
+          results_file: results.sarif
+          results_format: sarif
+          publish_results: true
+      # actions/upload-artifact v7.0.2; tag ref resolves directly to a commit.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: ${{ always() && hashFiles('results.sarif') != '' }}
+        with:
+          name: scorecard-sarif
+          path: results.sarif
+          if-no-files-found: ignore
+          retention-days: 5
+      # github/codeql-action v4.39.5; annotated tag resolved to this commit.
+      - uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934
+        if: ${{ always() && hashFiles('results.sarif') != '' }}
+        with:
+          sarif_file: results.sarif
+
+  private-analysis:
+    name: Private analysis when Code Security is enabled
+    if: ${{ github.event.repository.visibility == 'private' && vars.SCORECARD_PRIVATE_GHAS_ENABLED == 'true' && github.event.repository.default_branch == github.ref_name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      actions: read
+      contents: read
+      security-events: write
+    steps:
+      # actions/checkout v7.0.1; tag ref resolves directly to a commit.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      # ossf/scorecard-action v2.6.0; annotated tag resolved to this commit.
+      - uses: ossf/scorecard-action@23f22cd43608bae7a1f1fa2603d7314dee9538a5
+        with:
+          results_file: results.sarif
+          results_format: sarif
+          publish_results: false
+      # actions/upload-artifact v7.0.2; tag ref resolves directly to a commit.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: ${{ always() && hashFiles('results.sarif') != '' }}
+        with:
+          name: private-scorecard-sarif
+          path: results.sarif
+          if-no-files-found: ignore
+          retention-days: 5
+      # github/codeql-action v4.39.5; annotated tag resolved to this commit.
+      - uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934
+        if: ${{ always() && hashFiles('results.sarif') != '' }}
+        with:
+          sarif_file: results.sarif
