@@ -16,7 +16,7 @@ function harness(answers = ['8.8.8.8'], request = async () => ({response: new Re
   return {names, peers, fetch: (options, input = 'https://fixture.example/') => runFetch(input, options, deps)}
 }
 
-for (const headers of [{}, {Host:'private-secret'}, null, 'private-secret']) {
+for (const headers of [undefined, {}, {Host:'private-secret'}, null, 'private-secret']) {
   test('defined headers fail before DNS and TCP', async () => {
     const h = harness()
     await assert.rejects(h.fetch({headers}), e => e.code === 'INVALID_POLICY' &&

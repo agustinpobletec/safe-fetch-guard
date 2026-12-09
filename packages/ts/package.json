@@ -27,9 +27,11 @@
   ],
   "scripts": {
     "build": "node scripts/build.mjs",
+    "build:options": "node scripts/build.mjs --options",
     "build:policy": "node scripts/build.mjs --policy",
     "lint": "node scripts/build.mjs --check",
     "test": "npm run build && node --test test/*.test.mjs",
+    "test:options": "npm run build:options && node --test test/options.test.mjs",
     "test:policy": "npm run build:policy && node --test test/ip.test.mjs test/policy.test.mjs test/validate-url.test.mjs"
   },
   "devDependencies": {
