@@ -73,3 +73,9 @@ Owner approved ADR 0003 and Phase 2 implementation. Begin with red tests for fix
 - Expanded the neutral corpus from eight to 35 cases, covering URL authority and parser differentials, IDNs, numeric IPv4 spellings, localhost names, IPv6 scope IDs, schemes, ports, translated addresses and documented AWS, Google Cloud and Azure metadata addresses. Each case has a stable ID, category, expected outcome and a public specification or provider reference.
 - Added one TypeScript corpus runner that checks every case through `validateUrl` and the production request coordinator (`runFetch`) with injected DNS and request doubles. It asserts duplicate IDs, stable error codes, no DNS or connector calls for pure rejections, and never opens a fixture-provided destination. `runFetch` is used because the public `safeFetch` intentionally owns real DNS and cannot take a test resolver.
 - Verification: all 35 corpus cases passed in the full package run (included in the current 117 passing tests). Python fixture parity remains pending for Phase 6.
+
+## Phase 3 parser properties (2026-12-09)
+
+- Added deterministic parser properties using a local xorshift generator with recorded seed `0x5eedc0de`; generated inputs cover 256 IPv4 and 256 IPv6 values plus 256 arbitrary parser strings and non-string values.
+- The properties compare decimal, hexadecimal, abbreviated, mapped and NAT64 spellings, classification equality, canonical format/parse round trips and `node:net` `isIP` results. No property-testing dependency was added.
+- Verification: included in the full suite, with all 117 tests passing and no runtime dependency changes.
