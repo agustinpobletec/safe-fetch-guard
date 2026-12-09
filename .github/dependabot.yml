@@ -9,6 +9,11 @@ updates:
         dependency-type: development
         patterns:
           - "*"
+    ignore:
+      # TypeScript 7 removes moduleResolution=node10 (TS5108); evaluate the tsconfig migration first.
+      - dependency-name: typescript
+        update-types:
+          - version-update:semver-major
   - package-ecosystem: github-actions
     directory: /
     schedule:

@@ -16,3 +16,5 @@ The owner's principal plan defines these gates. Run one approved phase at a time
 At every exit, record delivered artifacts and verification in STATE.md, then ask the owner for explicit confirmation before advancing.
 
 v1.x candidate: allowlisted request headers (Accept, Accept-Language and validated User-Agent). Requires its own ADR and security review.
+
+Maintenance task: evaluate TypeScript 7 compatibility, including a reviewed tsconfig migration for the removed `moduleResolution=node10` option (TS5108), before removing the Dependabot major-version ignore. Do not combine this evaluation with the documentation phase.

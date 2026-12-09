@@ -1,5 +1,5 @@
 {
-  "name": "safe-fetch-guard",
+  "name": "@agustinpobletec/safe-fetch-guard",
   "version": "0.1.0",
   "description": "Defensive URL validation and pinned outbound HTTP requests",
   "repository": {

@@ -4,15 +4,15 @@ This document describes a future release procedure. The package has not been pub
 
 ## Before a release
 
-1. Confirm that the npm package name and version can be published. `npm view safe-fetch-guard name version --json` previously returned an unpublished-package `E404`; this is not proof that the name is reclaimable or that version `0.1.0` is reusable.
+1. Confirm that the scoped npm package name and version can be published. `npm view @agustinpobletec/safe-fetch-guard name version --json` returned `E404` on 2026-12-09; this may mean the package is unavailable or the account lacks access, and is not proof that the scope/name is claimable or version `0.1.0` is reusable.
 2. Update the version consistently in `packages/ts/package.json`, `packages/ts/package-lock.json`, and `packages/ts/src/version.ts`.
 3. Merge the reviewed change to `main`. Run `python scripts/check-all` and, from `packages/ts`, `npm run verify:pack`. Confirm the CI matrix is green and inspect the archive contents.
-4. Confirm the repository is public, GitHub environment `npm-release` is protected with the intended approval rule, and the repository variable `NPM_TRUSTED_PUBLISHING_ENABLED` is set to `true` only for an authorized release.
+4. Confirm the repository is public, GitHub environment `npm-release` is protected with the intended approval rule, and the repository variable `NPM_TRUSTED_PUBLISHING_ENABLED` is set to `true` only for an authorized release. Verify that the npm account or organization controls the `@agustinpobletec` scope.
 5. On npm, configure a trusted publisher for the exact GitHub owner, repository, workflow filename `release.yml`, and environment `npm-release`. Do not create or store a long-lived npm publish token. npm requires its first successful trusted publish within two days of creating the publisher configuration; if that window expires, recreate the configuration.
 
 ## npm trusted-publisher bootstrap blocker
 
-npm requires a package to already exist on the registry before a trusted publisher can be configured. The last read-only `npm view` returned `E404: Unpublished on 2026-08-04`, so there is no verified package page or trusted-publisher configuration for this project. The prepared release workflow cannot bootstrap the package or its own OIDC trust relationship.
+npm requires a package to already exist on the registry before a trusted publisher can be configured. The read-only lookup for `@agustinpobletec/safe-fetch-guard` returned an ordinary E404, which does not establish whether the scoped name is available or whether this environment can access the scope. There is no verified package page or trusted-publisher configuration for this project. The prepared release workflow cannot bootstrap the package or its own OIDC trust relationship.
 
 Do not run the publish workflow, create a placeholder package, or choose a token-based first-publish workaround based on this document. The owner must first verify the package's registry status and explicitly approve a bootstrap procedure. Until then, npm publication and provenance are blocked; no provenance claim applies to a package that has not been published from the public repository through trusted publishing. See npm's [trusted publisher setup](https://docs.npmjs.com/trusted-publishers/) and its [package-exists prerequisite](https://docs.npmjs.com/cli/v11/commands/npm-trust/#prerequisites).
 
@@ -33,7 +33,7 @@ In a clean consumer project using a current npm CLI, add the exact package versi
 npm audit signatures
 ```
 
-Confirm that npm reports a verified provenance attestation for `safe-fetch-guard` and that the attested repository, source revision, and workflow match the reviewed release. Treat a missing or invalid attestation as a release failure and do not rely on the package until investigated. Provenance identifies where and how a package was built; it does not prove that the package's code is benign.
+Confirm that npm reports a verified provenance attestation for `@agustinpobletec/safe-fetch-guard` and that the attested repository, source revision, and workflow match the reviewed release. Treat a missing or invalid attestation as a release failure and do not rely on the package until investigated. Provenance identifies where and how a package was built; it does not prove that the package's code is benign.
 
 The workflow also attaches `SHA256SUMS.txt` and an SBOM to the GitHub release. The checksum file detects mismatches when compared with a separately obtained trusted copy; it is not itself a digital signature. At present, GitHub release attachments and the SBOM do not have a separate signature. npm provenance applies to the npm package publication.
 
