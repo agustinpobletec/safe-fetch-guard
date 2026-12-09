@@ -30,7 +30,7 @@
     "build:policy": "node scripts/build.mjs --policy",
     "lint": "node scripts/build.mjs --check",
     "test": "npm run build && node --test test/*.test.mjs",
-    "test:policy": "npm run build:policy && node --test test/ip.test.mjs test/policy.test.mjs"
+    "test:policy": "npm run build:policy && node --test test/ip.test.mjs test/policy.test.mjs test/validate-url.test.mjs"
   },
   "devDependencies": {
     "@types/node": "26.6.11",
