@@ -23,9 +23,10 @@ for (const item of cases) {
   if (item.expected.decision === "deny") assert.equal(typeof item.expected.code,"string");
 
   test(`${item.id}: validator and isolated transport`,async () => {
+    let validatedTarget;
     let validation;
     try {
-      validateUrl(item.input,{});
+      validatedTarget = validateUrl(item.input,{});
       validation = {decision:"allow"};
     } catch (error) {
       if (!(error instanceof SafeFetchError)) throw error;
@@ -37,7 +38,7 @@ for (const item of cases) {
     assert.deepEqual(validation,expectedValidation);
 
     const names = [];
-    const peers = [];
+    const requests = [];
     const answers = item.scenario?.resolverAnswers ?? ["8.8.8.8"];
     const status = item.scenario?.responseStatus ?? 200;
     const pending = runFetch(item.input,{},{
@@ -46,7 +47,7 @@ for (const item of cases) {
         return answers.map(address => ({address,family:isIP(address)}));
       },
       request:async (_url,peer) => {
-        peers.push(peer);
+        requests.push({href:_url.href,peer});
         return {response:new Response("offline fixture response",{status})};
       },
     });
@@ -64,15 +65,18 @@ for (const item of cases) {
     assert.deepEqual(transport,expectedTransport);
 
     if (item.stage === "pure" && item.expected.decision === "deny") {
-      assert.deepEqual([names,peers],[[],[]]);
-    } else if (item.stage === "offline-transport" && item.expected.decision === "deny") {
-      assert.equal(names.length,1);
-      assert.deepEqual(peers,[]);
+      assert.deepEqual([names,requests],[[],[]]);
     } else {
-      assert.equal(peers.length,1);
-      if (/^(?:https?):\/\/[^[]/.test(item.input) && !/\/\/(?:\d|0x)/i.test(item.input)) {
-        assert.equal(names.length,1);
-      }
+      const expectedName = validatedTarget.hostKind === "dns"
+        ? `${validatedTarget.hostname}.`
+        : null;
+      const expectedPeers = item.expected.decision === "deny"
+        ? []
+        : expectedName === null
+          ? [validatedTarget.hostname]
+          : [...new Set(answers)];
+      assert.deepEqual(names,expectedName === null ? [] : [expectedName]);
+      assert.deepEqual(requests,expectedPeers.map(peer => ({href:validatedTarget.href,peer})));
     }
   });
 }
