@@ -4,7 +4,7 @@ Last updated: 2026-12-08
 
 ## Current phase
 
-Phase 2 authorized. Implementation in progress under accepted ADR 0003.
+Phase 3 authorized. Testing, coverage and CI work is in progress on `phase-3-tests`; Phase 4 is not authorized.
 
 ## Completed tasks
 
@@ -54,3 +54,9 @@ Owner approved ADR 0003 and Phase 2 implementation. Begin with red tests for fix
 - Module 9, dual build and package archive: the package metadata and lockfile now restrict supported engines to `^22 || ^24 || ^26`. `npm pack --dry-run` listed 56 package files (ESM/CJS JavaScript, source maps, declarations and metadata; 20,999 compressed bytes). An actual local archive was installed offline into a temporary consumer; ESM import, CJS require, and separate NodeNext `.mts`/`.cts` declaration consumers passed, including a compile-time rejection for caller-supplied headers. Temporary archive and consumer files were removed. `npm ls --omit=dev --all` reported an empty production dependency tree. Final `npm run lint`, `npm run build`, and `npm test` passed (60/60); `python scripts/check-context` passed for 36 files. The only installed runtime exercised was Node 26.14.0; Node 22 and 24 remain unverified.
 - Independent Phase 2 security review (2026-12-08): the read-only reviewer examined the complete diff from base `4a0e4ffb4758c7cb0bc963048ac3c22b5b75efc` through `360313176f720f1cb7b61dd7caff0ca1b2ba0231`, including the threat model, API spec, ADRs, source and tests. No critical or high findings. One low finding remains documented and unmodified: `packages/ts/src/transport.ts` retains `Content-Length` on identity responses, while compressed responses strip it; the reviewer recommends removing it consistently and adding an offline assertion. The existing identity test does not assert header removal. Per the review gate, this low finding is reported for maintainer disposition rather than expanded into a code change. Residual coverage gaps: Node 22/24 runtime validation, proxy opt-in behavior, DNS cancellation across resolver implementations, duplicate/malformed Content-Length behavior and coverage percentages. The reviewer made no edits or test runs; final lint/build/tests and context checks above passed before review.
 - Phase 2 implementation and review are complete on `phase-2-core`; no merge or push was performed. Next owner: project maintainer to disposition the low response-header finding and explicitly authorize any phase transition. Phase 3 remains pending confirmation.
+
+## Phase 3 entry baseline (2026-12-08)
+
+- Owner authorized Phase 3. Created `phase-3-tests` from `phase-2-core` at `c14f1d2`; the worktree was clean before branching. No push or merge.
+- Baseline on Node 26.14.0 / npm 11.21.3: `npm run lint` passed, `npm run build` passed, `npm test` passed 60/60, and `python scripts/check-context` passed for 36 files. The baseline test command does not yet enforce or report coverage.
+- The Phase 2 review's low identity `Content-Length` observation remains open for the authorized Phase 3 response-header decision. Node 22/24 have not been available for local verification.
