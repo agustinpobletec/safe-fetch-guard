@@ -1,18 +1,7 @@
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
 import test from 'node:test';
 
 const policy = () => import('../dist/esm/policy.js');
-const directory = new URL('../../../fixtures/evasion/', import.meta.url);
-for (const file of readdirSync(directory).filter(name => name.endsWith('.json'))) {
-  for (const item of JSON.parse(readFileSync(new URL(file, directory))).filter(item => item.stage === 'pure')) {
-    test(item.id, async () => {
-      const {validateUrl} = await policy();
-      if (item.expected.decision === 'allow') assert.ok(validateUrl(item.input));
-      else assert.throws(() => validateUrl(item.input), {code: item.expected.code});
-    });
-  }
-}
 
 test('raw URL syntax, origin and scheme restrictions', async () => {
   const {validateUrl, resolveRedirect} = await policy();
@@ -45,4 +34,9 @@ test('network-specific translation layout enforces reserved octet and suffix', a
   assert.equal(addressAllowed('64:ff9b:1:1234:108:808:800:0',p),false);
   assert.equal(addressAllowed('64:ff9b:1:1234::',{}),false);
   assert.throws(() => addressAllowed('::garbage',{}),{code:'ADDRESS'});
+});
+
+test('relative redirect resolution rejects an invalid base URL', async () => {
+  const {resolveRedirect} = await policy();
+  assert.throws(() => resolveRedirect('/next','not a URL'),{code:'REDIRECT'});
 });

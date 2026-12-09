@@ -1,6 +1,5 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
 import {runFetch} from '../dist/esm/fetch.js'
 import {DialFailure} from '../dist/esm/transport.js'
 
@@ -32,21 +31,6 @@ for (const options of [{agent:{}},{proxy:true},{dispatcher:{}},{ca:'secret'},
     assert.deepEqual([h.names,h.peers],[[],[]])
   })
 }
-const corpus = JSON.parse(readFileSync(new URL('../../../fixtures/evasion/translated-addresses.json', import.meta.url)))
-for (const c of corpus.filter(c => c.stage === 'offline-transport')) {
-  test(c.id, async () => {
-    const h = harness(c.scenario.resolverAnswers)
-    const result = h.fetch({}, c.input)
-    if (c.expected.decision === 'deny') {
-      await assert.rejects(result, {code:c.expected.code})
-      assert.deepEqual(h.peers, [])
-    } else {
-      assert.equal((await result).status, 200)
-      assert.deepEqual(h.peers,c.scenario.resolverAnswers)
-    }
-    assert.deepEqual(h.names,['fixture.example.'])
-  })
-}
 test('mixed DNS defaults to reject; filter retries approved peers only', async () => {
   const addresses = ['8.8.8.8','127.0.0.1','1.1.1.1']
   const h = harness(addresses, async (_, peer) => {
@@ -58,6 +42,34 @@ test('mixed DNS defaults to reject; filter retries approved peers only', async (
   await h.fetch({policy:{mixedDnsAnswers:'filter'}})
   assert.deepEqual(h.peers,['8.8.8.8','1.1.1.1'])
   assert.equal(h.names.length,2)
+})
+test('fallback uses one DNS snapshot and never retries non-dial failures', async () => {
+  let lookups = 0
+  const attempts = []
+  const response = new Response('ok')
+  const success = await runFetch('https://fixture.example/',{},{
+    lookup:async () => {
+      lookups++
+      return lookups === 1
+        ? [{address:'8.8.8.8',family:4},{address:'1.1.1.1',family:4}]
+        : [{address:'127.0.0.1',family:4}]
+    },
+    request:async (_url,peer) => {
+      attempts.push(peer)
+      if (attempts.length === 1) throw new DialFailure()
+      return {response}
+    }
+  })
+  assert.equal(response.status,success.status)
+  assert.equal(lookups,1)
+  assert.deepEqual(attempts,['8.8.8.8','1.1.1.1'])
+
+  let calls = 0
+  await assert.rejects(runFetch('https://fixture.example/',{},{
+    lookup:async () => [{address:'8.8.8.8',family:4},{address:'1.1.1.1',family:4}],
+    request:async () => {calls++; throw new Error('failure after request transmission')}
+  }),error => error.code === 'CONNECTION' && !error.message.includes('transmission'))
+  assert.equal(calls,1)
 })
 test('downgrade before second lookup; same-origin redirects consume budget', async () => {
   for (const [location,code,n] of [['http://other.example/','REDIRECT',1],['/again','REDIRECT_LIMIT',4]]) {
@@ -94,6 +106,29 @@ test('DNS timeout prevents late dialing', async () => {
   finish([{address:'8.8.8.8',family:4}])
   await new Promise(resolve => setImmediate(resolve))
   assert.equal(calls,0)
+})
+test('pre-aborted signals and malformed input stop before DNS', async () => {
+  const controller = new AbortController()
+  controller.abort()
+  const h = harness()
+  await assert.rejects(h.fetch({signal:controller.signal}),{code:'ABORTED'})
+  await assert.rejects(h.fetch({},'not a URL'),{code:'INVALID_URL'})
+  assert.deepEqual([h.names,h.peers],[[],[]])
+})
+test('unexpected option proxy failures are sanitized before DNS', async () => {
+  const h = harness()
+  const options = new Proxy({}, {ownKeys() {throw new Error('private option data')}})
+  await assert.rejects(h.fetch(options),error => error.code === 'INVALID_POLICY' &&
+    !error.message.includes('private option data'))
+  assert.deepEqual([h.names,h.peers],[[],[]])
+})
+test('missing redirect metadata and exhausted dial attempts return safe errors', async () => {
+  const missingLocation = harness(undefined,async () => ({}))
+  await assert.rejects(missingLocation.fetch({}),{code:'REDIRECT'})
+  const exhausted = harness(['8.8.8.8','1.1.1.1'],async () => {throw new DialFailure()})
+  await assert.rejects(exhausted.fetch({}),{code:'CONNECTION'})
+  assert.deepEqual(exhausted.names,['fixture.example.'])
+  assert.deepEqual(exhausted.peers,['8.8.8.8','1.1.1.1'])
 })
 test('DNS errors do not reveal resolver details, URL paths, or query values', async () => {
   const secret = '10.23.45.67-private-dns-result'

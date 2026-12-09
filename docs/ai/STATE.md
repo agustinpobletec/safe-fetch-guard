@@ -67,3 +67,9 @@ Owner approved ADR 0003 and Phase 2 implementation. Begin with red tests for fix
 - Resolved the low `Content-Length` review finding via accepted ADR 0005: always strip the upstream length, including identity responses. Added an assertion that first failed against the Phase 2 behavior, then passed after the transport fix. The focused transport suite passed 9/9.
 - Connected `scripts/check-all` to context validation, package lint, build and test. `python scripts/check-all` passed end-to-end on Windows; `npm test` passed 60/60. No runtime dependencies added.
 - Next: implement the language-neutral corpus runner and expand public documented evasion cases, then add deterministic IP parser properties and transport-control regression/mutation evidence.
+
+## Phase 3 corpus block (2026-12-09)
+
+- Expanded the neutral corpus from eight to 35 cases, covering URL authority and parser differentials, IDNs, numeric IPv4 spellings, localhost names, IPv6 scope IDs, schemes, ports, translated addresses and documented AWS, Google Cloud and Azure metadata addresses. Each case has a stable ID, category, expected outcome and a public specification or provider reference.
+- Added one TypeScript corpus runner that checks every case through `validateUrl` and the production request coordinator (`runFetch`) with injected DNS and request doubles. It asserts duplicate IDs, stable error codes, no DNS or connector calls for pure rejections, and never opens a fixture-provided destination. `runFetch` is used because the public `safeFetch` intentionally owns real DNS and cannot take a test resolver.
+- Verification: all 35 corpus cases passed in the full package run (included in the current 117 passing tests). Python fixture parity remains pending for Phase 6.
