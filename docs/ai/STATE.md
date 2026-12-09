@@ -4,7 +4,7 @@ Last updated: 2026-12-08
 
 ## Current phase
 
-Phase 3 implementation and local validation are complete on `phase-3-tests`. Full independent review of the branch diff and hosted CI remain unverified; Phase 4 is not authorized.
+Phase 3 local work is complete on `phase-3-tests`. The complete branch diff has received an independent read-only review with no critical or high findings. Hosted CI remains unverified, branch coverage is below the requested 97% margin, and Phase 4 is not authorized.
 
 ## Completed tasks
 
@@ -68,42 +68,57 @@ Owner approved ADR 0003 and Phase 2 implementation. Begin with red tests for fix
 - Connected `scripts/check-all` to context validation, package lint, build and test. `python scripts/check-all` passed end-to-end on Windows; `npm test` passed 60/60. No runtime dependencies added.
 - Next: implement the language-neutral corpus runner and expand public documented evasion cases, then add deterministic IP parser properties and transport-control regression/mutation evidence.
 
-## Phase 3 corpus block (2026-12-09)
+## Phase 3 corpus block (2026-12-08)
 
 - Expanded the neutral corpus from eight to 35 cases, covering URL authority and parser differentials, IDNs, numeric IPv4 spellings, localhost names, IPv6 scope IDs, schemes, ports, translated addresses and documented AWS, Google Cloud and Azure metadata addresses. Each case has a stable ID, category, expected outcome and a public specification or provider reference.
 - Added one TypeScript corpus runner that checks every case through `validateUrl` and the production request coordinator (`runFetch`) with injected DNS and request doubles. It asserts duplicate IDs, stable error codes, no DNS or connector calls for pure rejections, and never opens a fixture-provided destination. `runFetch` is used because the public `safeFetch` intentionally owns real DNS and cannot take a test resolver.
 - Verification: all 35 corpus cases passed in the full package run (included in the current 117 passing tests). Python fixture parity remains pending for Phase 6.
 
-## Phase 3 parser properties (2026-12-09)
+## Phase 3 parser properties (2026-12-08)
 
 - Added deterministic parser properties using a local xorshift generator with recorded seed `0x5eedc0de`; generated inputs cover 256 IPv4 and 256 IPv6 values plus 256 arbitrary parser strings and non-string values.
 - The properties compare decimal, hexadecimal, abbreviated, mapped and NAT64 spellings, classification equality, canonical format/parse round trips and `node:net` `isIP` results. No property-testing dependency was added.
 - Verification: included in the full suite, with all 117 tests passing and no runtime dependency changes.
 
-## Phase 3 transport evidence (2026-12-09)
+## Phase 3 transport evidence (2026-12-08)
 
 - Added local-server regressions for connected peer, exact per-hop headers and credential absence, HTTP response coding and header edge cases, decompression limits, header-size limits, slow-byte deadlines, HEAD/bodyless responses, early TCP fallback versus post-request failure, TLS name/SNI and trust, protocol upgrades, abort races, and ignored proxy environment variables.
-- Ran and reverted six focused control mutations: disabling special-address blocking failed `aws-imds-ipv4`; adding Authorization failed the exact-header test; disabling TLS verification failed the untrusted-certificate test; disabling the decoded-byte cap failed the gzip bomb test; retrying all request errors failed the one-snapshot fallback test; and allowing HTTPS-to-HTTP redirects failed the downgrade test. Each mutation produced the intended failing assertion; production sources were restored before the passing final run.
+- Eight focused security-control mutations were each reverted after their targeted assertion failed. The complete control-to-test table is recorded in the final follow-up below.
 - No live target or fixture-provided destination is contacted; transport tests use loopback servers and corpus tests use injected resolver/connector doubles.
 
-## Phase 3 coverage and archive verification (2026-12-09)
+## Phase 3 coverage and archive verification (2026-12-08)
 
-- `npm test` now uses Node's built-in coverage reporter over production ESM output and fails below 95% lines or branches. No coverage dependency or exclusion was added. Final result: 117/117 tests; 100.00% lines, 95.39% branches, and 97.47% functions.
-- `transport.js` is the only module below 95% on branches (88.24%); its line coverage is 100%. The gate is global as specified by `docs/ai/TESTING_STRATEGY.md`; no source is excluded.
+- `npm test` uses Node's built-in coverage reporter over production ESM output and fails below 95% lines, branches, or functions. No coverage dependency or exclusion was added. The latest `python scripts/check-all` run passed 126/126 tests with 100.00% lines, 96.40% branches, and 98.73% functions.
+- `transport.js` remains below 95% branch coverage (89.34–90.08% across the final runs); `fetch.js` is at 95.92%. All modules have 100% line coverage. The requested 97% global branch margin is not met; no source is excluded or threshold waived.
 - Added an offline tarball consumer check for ESM import, CJS require, ESM/CJS TypeScript declarations and the compile-time `headers` rejection. It passed against all 56 packed files; no runtime dependency was added.
 
-## Phase 3 CI configuration (2026-12-09)
+## Phase 3 CI configuration (2026-12-08)
 
 - Added `.github/workflows/ci.yml` with Node 22/24/26 on Ubuntu and Node 26 on Windows, locked `npm ci --ignore-scripts`, lint, dual build, coverage-gated tests, offline tarball verification and context validation. Workflow permissions are read-only (`contents: read`), with no secrets, `pull_request_target`, or privileged follow-up job; concurrency cancels superseded runs and each job has a timeout.
 - Pinned checkout v4.2.2 (`11bd71901bbe5b1630ceea73d27597364c9af683`), setup-node v4.4.0 (`49933ea5288caeca8642d1e84afbd3f7d6820020`) and setup-python v5.6.0 (`a26af69be951a213d495a4c3e4e4022e16d87065`) using commit refs resolved from the official GitHub API tag endpoints.
 - Local YAML tooling was unavailable (`actionlint`, PyYAML and a Ruby YAML parser were not installed), so the workflow received a manual syntax and permission review. Hosted CI has not run because the branch was not pushed; Node 22/24 remain unverified locally. Tests use loopback servers and injected DNS, but GitHub-hosted egress is not OS-firewalled.
 - `python scripts/check-context`, `python scripts/check-all`, package lint/build/tests, coverage thresholds and tarball verification passed locally on Windows with Node 26.14.0. An independent read-only security review was requested; its result and follow-up are recorded below. Ask the owner before any push or Phase 4 transition.
 
-## Phase 3 independent security review follow-up (2026-12-09)
+## Phase 3 final verification follow-up (2026-12-08)
 
-- The independent security reviewer reported no critical or high findings. One low test-harness gap was identified in `packages/ts/test/fixtures.test.mjs`: the corpus runner checked DNS and request call counts but did not assert the exact DNS query, selected peer, or request URL.
-- Updated the runner to assert the exact absolute DNS name derived from the validated target, and the exact request URL and peer set expected from each fixture's resolver answers. Denied pure-policy cases still assert zero DNS and request calls. This prevents a case from passing if the coordinator queries or requests against an unexpected authority or peer.
-- Verification after the runner change: `python scripts/check-all` passed context validation, lint, build, and all 117 tests. Coverage remained 100.00% lines, 95.39% branches, and 97.47% functions; `git diff --check` passed. Runtime was Windows with Node 26.14.0.
-- Review limitation: the reviewer could not run `git diff`, so the review covered the applicable instructions, threat/API documents, and relevant current files but did not establish a line-by-line review of the complete `phase-2-core...HEAD` patch. The reviewer ran no tests. The coordinator's post-fix checks above passed, but complete independent review of the full branch diff remains unverified.
-- Remaining risks are unchanged: `transport.js` has 88.24% branch coverage despite 100% line coverage; Node 22/24 and hosted GitHub Actions have not been executed; CI runners are not OS-restricted from external egress; and the previously recorded response framing/DNS cancellation uncertainties remain open.
-- Next owner: project maintainer to decide whether to use a private GitHub repository for hosted CI. Do not push or begin Phase 4 without explicit approval.
+- Added local coverage for offline `safeFetch` rejection and success using child-process DNS/transport stubs, invalid policy structures and parser errors, malformed parser inputs, unknown transport errors, truncated identity responses, the permitted non-default connector port, HTTP-to-HTTPS redirects, real cross-origin credential stripping, and both sides of the response-header size boundary. The stubs prevent DNS and transport network access. The suite now passes 126/126 tests.
+- Latest package coverage on Windows with Node 26.14.0: 100.00% lines, 96.40% branches, and 98.73% functions; `python scripts/check-all` passed with these figures and 126 tests. Per-module branch coverage: `fetch.js` 95.92%, `policy.js` 98.53%, and `transport.js` 89.34–90.08%; all other modules are 100%. No source was excluded. The 97% branch target is still unmet; residual counters include defensive branches not emitted by an unmodified Node `IncomingMessage` (non-Buffer chunks, absent status fields, and an empty URL pathname), plus abort/finalization races not reproducibly injectable through the public transport. The truncation tests verify the safe protocol error at the public boundary, even though Node may terminate the stream before the final completeness fallback executes.
+- The complete `phase-2-core...HEAD` diff was reviewed independently in parser/resolver, transport, and tests/corpus/CI areas. No critical or high findings remain. The previously reported low gaps around exact fixture destinations/peers, real cross-origin credential handling, permitted non-default ports, and header-size boundaries were addressed by the corresponding tests. The review did not make edits.
+- A supplemental read-only review of the updated tests found a low parser-property weakness: randomly generated strings were checked only for typed exceptions, without asserting rejection of malformed addresses. Added explicit deterministic malformed IPv4/IPv6/scope vectors to `packages/ts/test/ip.property.test.mjs`; the final check-all run passed. That supplemental reviewer could not access Git diff/status, so it is not counted as a complete review of the current worktree. The earlier area reviews covered the complete committed diff; current unstaged changes were also inspected by the coordinator. The recommendation to gate branch coverage per module remains unimplemented; transport coverage is still recorded above.
+- Mutation evidence (each mutation was temporary, its named test failed, and the mutation was reverted):
+
+  | Control | Temporary mutation | Failing test |
+  | --- | --- | --- |
+  | Blocked address ranges | Removed `169.254.0.0/16` from the blocked table | `aws-imds-ipv4: validator and isolated transport` |
+  | TLS hostname verification | Set `rejectUnauthorized` to `false` | `TLS pins the peer while authenticating DNS names and IP SANs; only DNS sends SNI` |
+  | Pinned peer address | Changed the expected loopback peer from `127.0.0.1` to `127.0.0.2` | `each pinned HTTP hop sends exactly five owned headers` |
+  | HTTPS-to-HTTP downgrade rejection | Made the downgrade guard unreachable | `downgrade before second lookup; same-origin redirects consume budget` |
+  | Redirect credential isolation | Added a fixed `Cookie` header to the transport | `runFetch does not forward response credentials across origins` |
+  | Decompressed response limit | Relaxed the temporary byte maximum by a factor of 4096 | `gzip: high-ratio decompression is stopped at the decoded-byte limit` |
+  | Caller-supplied headers rejection | Disabled the runtime property rejection | `rejects every present headers property, even when its value is undefined` |
+  | Mixed DNS answer policy | Made the default rejection branch unreachable | `rejects mixed DNS answers by default and filters only approved peers on request` |
+
+- Workflow triggers in `.github/workflows/ci.yml` are `push` on all branches, `pull_request` with no base-branch filter, and `workflow_dispatch`. The private repository should therefore start the workflow on PR creation when Actions is enabled and the workflow exists on the relevant branch.
+- The pinned action refs were verified through the official GitHub API as commit objects: checkout `11bd71901bbe5b1630ceea73d27597364c9af683` (v4.2.2), setup-node `49933ea5288caeca8642d1e84afbd3f7d6820020` (v4.4.0), and setup-python `a26af69be951a213d495a4c3e4e4022e16d87065` (v5.6.0). Latest releases observed in that verification were checkout v7.0.1, setup-node v7.2.0, and setup-python v7.1.0; the verified pins were retained.
+- Hosted GitHub Actions has not run because no remote was configured and no push was made. Node 22/24 have not been tested locally. Workflow tests use injected DNS and loopback servers, but repository changes cannot guarantee an OS-level egress restriction on hosted runners.
+- Next owner: project maintainer to push to the private repository and report the hosted CI result. Do not push, merge, or begin Phase 4 without further authorization.
