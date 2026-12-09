@@ -66,6 +66,25 @@ test('downgrade before second lookup; same-origin redirects consume budget', asy
     assert.equal(h.names.length,n)
   }
 })
+test('redirect to a new hostname resolves and validates that hop', async () => {
+  const visited = []
+  let calls = 0
+  const h = harness(undefined,async url => {
+    visited.push(url.hostname)
+    return ++calls === 1
+      ? {location:'https://other.example/next'}
+      : {response:new Response('ok')}
+  })
+  assert.equal((await h.fetch({})).status,200)
+  assert.deepEqual(h.names,['fixture.example.','other.example.'])
+  assert.deepEqual(visited,['fixture.example','other.example'])
+})
+test('private redirect targets fail before another DNS lookup or request', async () => {
+  const h = harness(undefined,async () => ({location:'https://127.0.0.1/'}))
+  await assert.rejects(h.fetch({}),{code:'ADDRESS'})
+  assert.deepEqual(h.names,['fixture.example.'])
+  assert.deepEqual(h.peers,['8.8.8.8'])
+})
 test('DNS timeout prevents late dialing', async () => {
   let finish, calls = 0
   const waiting = new Promise(resolve => {finish = resolve})
