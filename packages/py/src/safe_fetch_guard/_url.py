@@ -43,6 +43,18 @@ def _dns(host: str) -> bool:
     )
 
 
+def _stable_label(label: str) -> bool:
+    if not label.startswith("xn--"):
+        return True
+    try:
+        decoded = label.encode("ascii").decode("idna")
+        return bool(re.fullmatch(r"[a-z0-9\-\u00e0-\u00f6\u00f8-\u00ff]+", decoded)) and (
+            decoded.encode("idna").decode("ascii") == label
+        )
+    except UnicodeError:
+        return False
+
+
 def _numeric_tail(host: str) -> bool:
     return bool(re.fullmatch(r"[0-9]+|0x[0-9a-f]*", host.rsplit(".", 1)[-1]))
 
@@ -145,6 +157,8 @@ def validate_compiled(raw: str, policy: Policy) -> ValidatedUrl:
     host = m[1].lower()
     bracketed = host.startswith("[")
     host = host[1:-1] if bracketed else host.removesuffix(".")
+    if host.endswith("."):
+        raise SafeFetchError("HOST")
     address = parse_address(host)
     if bracketed and (address is None or address.bits != 128):
         raise SafeFetchError("INVALID_URL")
@@ -152,7 +166,7 @@ def validate_compiled(raw: str, policy: Policy) -> ValidatedUrl:
         if _numeric_tail(host):
             raise SafeFetchError("INVALID_URL")
         if not _dns(host) or host.endswith(".localhost") or any(
-            label.startswith("xn--") for label in host.split(".")
+            not _stable_label(label) for label in host.split(".")
         ):
             raise SafeFetchError("HOST")
     else:
@@ -182,5 +196,8 @@ def validate_compiled(raw: str, policy: Policy) -> ValidatedUrl:
     return ValidatedUrl(href, scheme, host, port, "dns" if not address else f"ipv{4 if address.bits == 32 else 6}")
 
 
-def validate_url(input: str, policy: dict[str, object] | None = None) -> ValidatedUrl:
-    return validate_compiled(input, compile_policy({} if policy is None else policy))
+_DEFAULT_POLICY = object()
+
+
+def validate_url(input: str, policy: object = _DEFAULT_POLICY) -> ValidatedUrl:
+    return validate_compiled(input, compile_policy({} if policy is _DEFAULT_POLICY else policy))

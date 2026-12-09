@@ -1,0 +1,117 @@
+"""Build and inspect the Python artifacts, then install each offline in a fresh venv."""
+
+import hashlib
+import importlib.metadata
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+import tarfile
+import tempfile
+import venv
+import zipfile
+
+ROOT = Path(__file__).resolve().parents[1]
+PACKAGE = ROOT / "packages" / "py"
+NAME = "safe_fetch_guard"
+VERSION = "0.1.0"
+DIST_INFO = f"{NAME}-{VERSION}.dist-info"
+SDIST_ROOT = f"{NAME}-{VERSION}"
+BACKEND_VERSION = "3.12.0"
+
+
+def run(*args: str, cwd: Path, env: dict[str, str] | None = None) -> None:
+    subprocess.run(args, cwd=cwd, env=env, check=True)
+
+
+def source_files() -> dict[str, bytes]:
+    files = {}
+    for path in (PACKAGE / "src" / NAME).iterdir():
+        if path.name in ("__init__.py", "py.typed") or re.fullmatch(r"_[a-z][a-z_0-9]*\.py", path.name):
+            files[f"{NAME}/{path.name}"] = path.read_bytes().replace(b"\r\n", b"\n")
+    if not {f"{NAME}/__init__.py", f"{NAME}/py.typed"} <= files.keys():
+        raise ValueError("Package initializer or typing marker missing")
+    return files
+
+
+def verify_files(actual: dict[str, bytes], expected: dict[str, bytes | None]) -> None:
+    if actual.keys() != expected.keys():
+        difference = sorted(actual.keys() ^ expected.keys())
+        raise ValueError(f"Unexpected or missing distribution entries: {difference}")
+    for key, payload in expected.items():
+        if payload is not None and actual[key].replace(b"\r\n", b"\n") != payload:
+            raise ValueError(f"Distribution differs from source: {key}")
+
+
+def verify(wheel: Path, sdist: Path) -> None:
+    files = source_files()
+    license_data = (ROOT / "LICENSE").read_bytes().replace(b"\r\n", b"\n")
+    with zipfile.ZipFile(wheel) as archive:
+        actual = {entry.filename: archive.read(entry) for entry in archive.infolist()}
+        if len(actual) != len(archive.infolist()):
+            raise ValueError("Duplicate wheel entry")
+    wheel_metadata = {f"{DIST_INFO}/{key}": None for key in ("METADATA", "WHEEL", "RECORD")}
+    verify_files(actual, {**files, **wheel_metadata, f"{DIST_INFO}/licenses/LICENSE": license_data})
+    with tarfile.open(sdist) as archive:
+        actual = {}
+        for entry in archive:
+            if entry.isdir():
+                continue
+            prefix = SDIST_ROOT + "/"
+            if not entry.isfile() or not entry.name.startswith(prefix):
+                raise ValueError("Unexpected tar member")
+            name = entry.name[len(prefix):]
+            stream = archive.extractfile(entry)
+            if name in actual or stream is None:
+                raise ValueError("Invalid tar entry")
+            actual[name] = stream.read()
+    sdist_metadata = {
+        name: (PACKAGE / name).read_bytes().replace(b"\r\n", b"\n")
+        for name in ("README.md", "pyproject.toml")
+    }
+    verify_files(actual, {
+        **{f"src/{name}": payload for name, payload in files.items()},
+        **sdist_metadata, "LICENSE": license_data, "PKG-INFO": None,
+    })
+
+
+def main() -> None:
+    if importlib.metadata.version("flit_core") != BACKEND_VERSION:
+        raise ValueError("Install the pinned build backend before verification")
+    with tempfile.TemporaryDirectory() as name:
+        working = Path(name)
+        output = working / "dist"
+        run(sys.executable, "-m", "build", "--no-isolation", "--outdir", str(output),
+            str(PACKAGE), cwd=working)
+        wheel, = output.glob("*.whl")
+        sdist, = output.glob("*.tar.gz")
+        verify(wheel, sdist)
+        # Stage only the pinned pure-Python backend for pip's offline sdist build.
+        # This directory is absent from the interpreter's isolated import check.
+        backend = working / "backend"
+        source = Path(importlib.metadata.distribution("flit_core").locate_file("flit_core"))
+        shutil.copytree(source, backend / "flit_core")
+        for kind, archive in (("wheel", wheel), ("sdist", sdist)):
+            target = working / kind
+            venv.EnvBuilder(with_pip=True).create(target)
+            python = target / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+            env = {**os.environ, "PYTHONPATH": str(backend), "PIP_NO_INDEX": "1",
+                   "PIP_DISABLE_PIP_VERSION_CHECK": "1", "PIP_CONFIG_FILE": os.devnull}
+            run(str(python), "-m", "pip", "install", "--no-cache-dir", "--no-index",
+                "--no-deps", "--no-build-isolation", str(archive), cwd=working, env=env)
+            run(str(python), "-I", "-c",
+                "from safe_fetch_guard import validate_url,safe_fetch,SafeFetchError;"
+                "from importlib.metadata import distribution;"
+                "from importlib.resources import files;"
+                "assert not distribution('safe-fetch-guard').requires;"
+                "assert files('safe_fetch_guard').joinpath('py.typed').is_file();"
+                "assert validate_url('https://example.org/');"
+                "assert callable(safe_fetch) and issubclass(SafeFetchError, Exception)",
+                cwd=working)
+            print(kind, hashlib.sha256(archive.read_bytes()).hexdigest())
+
+
+if __name__ == "__main__":
+    main()

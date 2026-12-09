@@ -1,0 +1,53 @@
+[build-system]
+requires = ["flit_core==3.12.0"]
+build-backend = "flit_core.buildapi"
+
+[project]
+name = "safe-fetch-guard"
+version = "0.1.0"
+description = "Defensive URL validation and IP-pinned HTTP requests"
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+requires-python = ">=3.11"
+dependencies = []
+authors = [{name = "Agustín Poblete"}]
+keywords = ["ssrf", "url-validation", "http"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
+    "Typing :: Typed",
+]
+
+[project.urls]
+Repository = "https://github.com/agustinpobletec/safe-fetch-guard"
+Issues = "https://github.com/agustinpobletec/safe-fetch-guard/issues"
+Security = "https://github.com/agustinpobletec/safe-fetch-guard/blob/main/SECURITY.md"
+
+[tool.flit.module]
+name = "safe_fetch_guard"
+
+[tool.flit.sdist]
+exclude = ["tests/", "AGENTS.md", "requirements*.txt", "dist/", ".coverage*", "**/__pycache__/"]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+files = ["src/safe_fetch_guard"]
+
+[tool.coverage.run]
+branch = true
+source = ["src/safe_fetch_guard"]
+
+[tool.coverage.report]
+exclude_lines = []
