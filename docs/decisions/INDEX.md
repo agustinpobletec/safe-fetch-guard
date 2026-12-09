@@ -10,3 +10,5 @@ Each record names its status, date, owner, decision, alternatives considered, se
 - [0004 Keep Copilot customizations derived from Codex sources](0004-agent-environment-sync.md) (accepted)
 - [0005 Strip upstream Content-Length from returned responses](0005-response-content-length.md) (accepted)
 - [0006 Release authorization and private-repository gates](0006-release-authorization-and-private-repository-gates.md) (accepted for Phase 4 preparation; publication remains unauthorized)
+- [0007 Scoped npm package name](0007-scoped-npm-package-name.md) (accepted)
+- [0008 Syntax-check standalone framework examples](0008-isolated-integration-examples.md) (accepted)

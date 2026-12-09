@@ -9,10 +9,15 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def npm_script(name):
+def npm_command(*arguments):
     if os.name == "nt":
-        return [os.environ.get("COMSPEC", "cmd.exe"), "/d", "/c", f"npm.cmd run {name}"]
-    return ["npm", "run", name]
+        command = " ".join(["npm.cmd", *arguments])
+        return [os.environ.get("COMSPEC", "cmd.exe"), "/d", "/c", command]
+    return ["npm", *arguments]
+
+
+def npm_script(name):
+    return npm_command("run", name)
 
 
 # Each entry takes a command argument list and a working directory relative to ROOT.
@@ -21,6 +26,8 @@ CHECKS = {
     "lint": (npm_script("lint"), "packages/ts"),
     "build": (npm_script("build"), "packages/ts"),
     "test": (npm_script("test"), "packages/ts"),
+    "pack": (npm_script("verify:pack"), "packages/ts"),
+    "documentation": ([sys.executable, str(ROOT / "scripts/check-docs")], "."),
 }
 
 

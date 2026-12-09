@@ -6,7 +6,7 @@ labels: ''
 assignees: ''
 ---
 
-For a suspected security vulnerability, use a maintainer's private reporting channel. Keep sensitive details out of public issues.
+Do not report suspected vulnerabilities here or include sensitive infrastructure details. Follow [SECURITY.md](../../SECURITY.md), which explains the current private-repository reporting limitation.
 
 ## Environment
 

@@ -14,5 +14,6 @@ List commands run and their results. Identify checks still pending. For policy c
 - [ ] No private keys, secrets, or development/test-only files were added to the published package.
 - [ ] Workflow changes keep least-privilege permissions, immutable action pins, and manual release gates.
 - [ ] Package changes keep runtime dependencies at zero and pass the packed ESM, CJS, and type checks.
+- [ ] Documentation claims link to implementation tests, accepted ADRs, or public references; examples have their CI/test status stated.
 - [ ] Relevant design changes link an ADR. Any dependency or permission change has a rationale.
 - [ ] The author recorded evidence and unverified checks in docs/ai/STATE.md using docs/ai/DEFINITION_OF_DONE.md as the acceptance criteria.

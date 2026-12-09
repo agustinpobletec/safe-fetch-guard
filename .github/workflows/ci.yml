@@ -65,3 +65,5 @@ jobs:
         run: ${{ matrix.npm-command }} run verify:pack
       - name: Validate repository context
         run: python scripts/check-context
+      - name: Validate documentation links and package defaults
+        run: python scripts/check-docs
