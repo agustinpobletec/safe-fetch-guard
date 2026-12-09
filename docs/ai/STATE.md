@@ -36,3 +36,11 @@ Owner approved ADR 0003 and Phase 2 implementation. Begin with red tests for fix
 - Keep changes in the canonical sources, then regenerate Copilot copies. Do not edit generated `.github/skills/` or `.github/agents/` copies by hand; review the sync output and include only intended generated files in commits.
 - Verification: `python scripts/check-context` passed (36 context files); `python scripts/check-all` passed context validation and skipped lint, tests, and build because their Phase 2 commands remain TBD.
 - VS Code documentation confirms Copilot's project locations and nested `AGENTS.md` discovery, but runtime discovery in this installation remains unverified because the VS Code CLI did not report a Copilot extension. Verify the workspace customizations in VS Code before relying on them.
+
+## Phase 2 recovery and progress (2026-12-08)
+
+- Recovered the uncommitted Codex design and TypeScript work on `phase-2-core`. Commits `4c0298f` (approved contract/ADR 0003) and `3e823f1` (TypeScript WIP) preserve the documentation and implementation separately.
+- Confirmed `.gitattributes` already specifies `* text=auto eol=lf`; no line-ending rule change was needed. Removed the extra blank lines at EOF in `DESIGN.md` and `docs/ai/API_SPEC.md`.
+- Added the initial TypeScript package harness with pinned development-only TypeScript and Node typings. Runtime dependency count remains zero.
+- Verification: `python scripts/check-context` passed for 36 files. The initial `node --test` run had 0 passes and 9 failures because the WIP tests import nonexistent `dist/esm` outputs; no behavioral assertion result was established. With the new targeted harness, `npm run test:policy` passed 7/7 checks, including all pure translated-address fixtures. `npm run lint`, `npm run build`, and `npm test` each fail at type resolution because `src/fetch.ts` imports the not-yet-implemented `src/transport.ts`. No transport, ESM/CJS packaging, or runtime compatibility guarantee is claimed.
+- Next: implement and test the address parser/range policy, then add validated URL behavior. The full harness remains red until the transport module is implemented.
