@@ -79,3 +79,9 @@ Owner approved ADR 0003 and Phase 2 implementation. Begin with red tests for fix
 - Added deterministic parser properties using a local xorshift generator with recorded seed `0x5eedc0de`; generated inputs cover 256 IPv4 and 256 IPv6 values plus 256 arbitrary parser strings and non-string values.
 - The properties compare decimal, hexadecimal, abbreviated, mapped and NAT64 spellings, classification equality, canonical format/parse round trips and `node:net` `isIP` results. No property-testing dependency was added.
 - Verification: included in the full suite, with all 117 tests passing and no runtime dependency changes.
+
+## Phase 3 transport evidence (2026-12-09)
+
+- Added local-server regressions for connected peer, exact per-hop headers and credential absence, HTTP response coding and header edge cases, decompression limits, header-size limits, slow-byte deadlines, HEAD/bodyless responses, early TCP fallback versus post-request failure, TLS name/SNI and trust, protocol upgrades, abort races, and ignored proxy environment variables.
+- Ran and reverted six focused control mutations: disabling special-address blocking failed `aws-imds-ipv4`; adding Authorization failed the exact-header test; disabling TLS verification failed the untrusted-certificate test; disabling the decoded-byte cap failed the gzip bomb test; retrying all request errors failed the one-snapshot fallback test; and allowing HTTPS-to-HTTP redirects failed the downgrade test. Each mutation produced the intended failing assertion; production sources were restored before the passing final run.
+- No live target or fixture-provided destination is contacted; transport tests use loopback servers and corpus tests use injected resolver/connector doubles.
