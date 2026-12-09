@@ -47,11 +47,19 @@ function assertNoRuntimeHooksOrDependencies(manifest, location) {
   }
 }
 
-function allowedArchivePath(path) {
-  return path === 'LICENSE' || path === 'package.json' ||
-    path === 'dist/cjs/package.json' ||
-    /^dist\/(?:cjs|esm)\/[A-Za-z0-9._-]+\.(?:js|d\.ts|js\.map)$/.test(path);
-}
+const productionModules = [
+  'errors', 'fetch', 'index', 'ip', 'options', 'policy', 'resolver', 'transport', 'version',
+];
+const expectedArchivePaths = new Set([
+  'LICENSE',
+  'package.json',
+  'dist/cjs/package.json',
+  ...['cjs','esm'].flatMap(format =>
+    productionModules.flatMap(module =>
+      ['.js','.d.ts','.js.map'].map(extension => `dist/${format}/${module}${extension}`),
+    ),
+  ),
+]);
 
 async function packageFiles(root, prefix = '') {
   const files = [];
@@ -78,21 +86,13 @@ try {
   if (!packResult || !Array.isArray(packResult.files)) {
     throw new Error('npm pack did not return a valid archive manifest.');
   }
+
   const packedPaths = packResult.files.map(file => file.path).sort();
-  const unexpectedPaths = packedPaths.filter(path => !allowedArchivePath(path));
+  const unexpectedPaths = packedPaths.filter(path => !expectedArchivePaths.has(path));
   if (unexpectedPaths.length > 0) {
     throw new Error(`Unexpected files in package archive: ${unexpectedPaths.join(', ')}`);
   }
-  const requiredPaths = [
-    'LICENSE',
-    'package.json',
-    'dist/cjs/index.js',
-    'dist/cjs/index.d.ts',
-    'dist/cjs/package.json',
-    'dist/esm/index.js',
-    'dist/esm/index.d.ts',
-  ];
-  const missingPaths = requiredPaths.filter(path => !packedPaths.includes(path));
+  const missingPaths = [...expectedArchivePaths].filter(path => !packedPaths.includes(path));
   if (missingPaths.length > 0) {
     throw new Error(`Required files missing from package archive: ${missingPaths.join(', ')}`);
   }
@@ -110,9 +110,13 @@ try {
   const installedManifest = JSON.parse(await readFile(join(installedPackageDirectory,'package.json'),'utf8'));
   assertNoRuntimeHooksOrDependencies(installedManifest,'Packed package.json');
   const installedPaths = (await packageFiles(installedPackageDirectory)).sort();
-  const unexpectedInstalledPaths = installedPaths.filter(path => !allowedArchivePath(path));
+  const unexpectedInstalledPaths = installedPaths.filter(path => !expectedArchivePaths.has(path));
   if (unexpectedInstalledPaths.length > 0) {
     throw new Error(`Unexpected installed package files: ${unexpectedInstalledPaths.join(', ')}`);
+  }
+  const missingInstalledPaths = [...expectedArchivePaths].filter(path => !installedPaths.includes(path));
+  if (missingInstalledPaths.length > 0) {
+    throw new Error(`Required installed package files missing: ${missingInstalledPaths.join(', ')}`);
   }
 
   execFileSync(process.execPath,['--input-type=module','-e',
