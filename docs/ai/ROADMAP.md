@@ -14,3 +14,5 @@ The owner's principal plan defines these gates. Run one approved phase at a time
 | 8. Maintenance | Sustain trust and compatibility | Triage cadence, dependency reviews, regression reports and adoption measurements | Each maintenance cycle records completed actions, open risks and next review |
 
 At every exit, record delivered artifacts and verification in STATE.md, then ask the owner for explicit confirmation before advancing.
+
+v1.x candidate: allowlisted request headers (Accept, Accept-Language and validated User-Agent). Requires its own ADR and security review.

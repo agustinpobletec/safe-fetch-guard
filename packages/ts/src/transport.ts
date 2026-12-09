@@ -1,0 +1,300 @@
+import * as http from 'node:http';
+import * as https from 'node:https';
+import {isIP} from 'node:net';
+import {TLSSocket} from 'node:tls';
+import {
+  createBrotliDecompress, createGunzip, createInflate,
+} from 'node:zlib';
+import {SafeFetchError} from './errors.js';
+import {packageVersion} from './version.js';
+
+const HEADER_LIMIT = 16 * 1024;
+const DECODER_CHUNK_SIZE = 16 * 1024;
+const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
+const BODYLESS_STATUSES = new Set([204, 205, 304]);
+const HOP_BY_HOP_HEADERS = new Set([
+  'connection', 'keep-alive', 'proxy-authenticate', 'proxy-authorization',
+  'te', 'trailer', 'transfer-encoding', 'upgrade',
+]);
+const CONNECT_FAILURES = new Set([
+  'ECONNREFUSED', 'ECONNRESET', 'EHOSTUNREACH', 'ENETUNREACH', 'EADDRNOTAVAIL',
+  'ETIMEDOUT',
+]);
+
+export class DialFailure extends Error {
+  constructor() {
+    super('TCP connection failed before request transmission.');
+    this.name = 'DialFailure';
+  }
+}
+
+interface PeerResult {
+  readonly response?: Response;
+  readonly location?: string;
+}
+
+function errorCode(error: unknown): string | undefined {
+  if (typeof error !== 'object' || error === null || !('code' in error)) return undefined;
+  return typeof error.code === 'string' ? error.code : undefined;
+}
+
+function abortError(signal: AbortSignal): Error {
+  return signal.reason instanceof SafeFetchError
+    ? signal.reason
+    : new SafeFetchError('ABORTED');
+}
+
+function classifyRequestError(
+  error: unknown,
+  signal: AbortSignal,
+  tcpConnected: boolean,
+  secureConnected: boolean,
+  secure: boolean,
+): Error {
+  if (signal.aborted) return abortError(signal);
+  const code = errorCode(error);
+  if (!tcpConnected && code && CONNECT_FAILURES.has(code)) return new DialFailure();
+  if (secure && !secureConnected) return new SafeFetchError('TLS');
+  if (code?.startsWith('HPE_')) return new SafeFetchError('RESPONSE_PROTOCOL');
+  return new SafeFetchError('CONNECTION');
+}
+
+function headerValues(message: http.IncomingMessage, name: string): string[] {
+  return message.headersDistinct[name] ?? [];
+}
+
+function responseCoding(message: http.IncomingMessage): string {
+  const codings = headerValues(message, 'content-encoding');
+  if (codings.length > 1) throw new SafeFetchError('RESPONSE_ENCODING');
+  const coding = codings[0]?.trim().toLowerCase() ?? 'identity';
+  if (coding.includes(',')) throw new SafeFetchError('RESPONSE_ENCODING');
+  if (!['identity', 'gzip', 'deflate', 'br'].includes(coding)) {
+    throw new SafeFetchError('RESPONSE_ENCODING');
+  }
+  return coding;
+}
+
+function responseHeaders(message: http.IncomingMessage, coding: string): Headers {
+  const connectionFields = headerValues(message, 'connection')
+    .flatMap(value => value.split(','))
+    .map(value => value.trim().toLowerCase())
+    .filter(Boolean);
+  const excluded = new Set([...HOP_BY_HOP_HEADERS, ...connectionFields]);
+  excluded.add('content-length');
+  if (coding !== 'identity') {
+    excluded.add('content-encoding');
+  }
+
+  const headers = new Headers();
+  for (const [name, values] of Object.entries(message.headersDistinct)) {
+    if (excluded.has(name) || !values || values.length === 0) continue;
+    for (const value of values) headers.append(name, value);
+  }
+  return headers;
+}
+
+function makeDecoder(coding: string) {
+  switch (coding) {
+    case 'identity': return undefined;
+    case 'gzip': return createGunzip({chunkSize: DECODER_CHUNK_SIZE});
+    case 'deflate': return createInflate({chunkSize: DECODER_CHUNK_SIZE});
+    case 'br': return createBrotliDecompress({chunkSize: DECODER_CHUNK_SIZE});
+    default: throw new SafeFetchError('RESPONSE_ENCODING');
+  }
+}
+
+async function readResponseBody(
+  message: http.IncomingMessage,
+  method: 'GET' | 'HEAD',
+  coding: string,
+  maximum: number,
+  signal: AbortSignal,
+): Promise<ArrayBuffer | null> {
+  if (method === 'HEAD' || BODYLESS_STATUSES.has(message.statusCode ?? 0)) {
+    for await (const _chunk of message) {
+      if (signal.aborted) throw abortError(signal);
+    }
+    if (!message.complete) throw new SafeFetchError('RESPONSE_PROTOCOL');
+    return null;
+  }
+
+  const decoder = makeDecoder(coding);
+  const body = decoder ? message.pipe(decoder) : message;
+  const chunks: Buffer[] = [];
+  let length = 0;
+  try {
+    for await (const chunk of body) {
+      if (signal.aborted) throw abortError(signal);
+      const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+      if (buffer.length > maximum - length) throw new SafeFetchError('RESPONSE_LIMIT');
+      length += buffer.length;
+      chunks.push(buffer);
+    }
+  } catch (error) {
+    if (signal.aborted) throw abortError(signal);
+    if (error instanceof SafeFetchError) throw error;
+    throw new SafeFetchError('RESPONSE_PROTOCOL');
+  } finally {
+    decoder?.destroy();
+  }
+
+  if (!message.complete) throw new SafeFetchError('RESPONSE_PROTOCOL');
+  const buffer = new ArrayBuffer(length);
+  const bytes = new Uint8Array(buffer);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.length;
+  }
+  return buffer;
+}
+
+function hostName(url: URL): string {
+  return url.hostname.replace(/^\[|\]$/g, '');
+}
+
+function redirectLocation(message: http.IncomingMessage): string {
+  const locations = headerValues(message, 'location');
+  if (locations.length !== 1 || !locations[0]?.trim()) {
+    throw new SafeFetchError('REDIRECT');
+  }
+  return locations[0];
+}
+
+export function requestPeer(
+  url: URL,
+  peer: string,
+  method: 'GET' | 'HEAD',
+  maximum: number,
+  signal: AbortSignal,
+): Promise<PeerResult> {
+  if (signal.aborted) return Promise.reject(abortError(signal));
+  const family = isIP(peer);
+  if (!family || peer.includes('%')) {
+    return Promise.reject(new SafeFetchError('CONNECTION'));
+  }
+
+  const secure = url.protocol === 'https:';
+  const originHost = hostName(url);
+  const port = url.port ? Number(url.port) : secure ? 443 : 80;
+  const path = `${url.pathname || '/'}${url.search}`;
+  const headers = {
+    Host: url.host,
+    'User-Agent': `safe-fetch-guard/${packageVersion}`,
+    Accept: '*/*',
+    'Accept-Encoding': 'gzip, deflate, br',
+    Connection: 'close',
+  };
+
+  return new Promise((resolve, reject) => {
+    let agent: http.Agent | undefined;
+    let request: http.ClientRequest | undefined;
+    let tcpConnected = false;
+    let secureConnected = !secure;
+    let settled = false;
+
+    const cleanup = () => {
+      signal.removeEventListener('abort', onAbort);
+      agent?.destroy();
+    };
+    const fail = (error: Error) => {
+      if (settled) return;
+      settled = true;
+      request?.destroy();
+      cleanup();
+      reject(error);
+    };
+    const succeed = (result: PeerResult) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      resolve(result);
+    };
+    const onAbort = () => fail(abortError(signal));
+
+    signal.addEventListener('abort', onAbort, {once: true});
+    if (signal.aborted) {
+      onAbort();
+      return;
+    }
+
+    const common = {
+      hostname: peer,
+      family,
+      port,
+      path,
+      method,
+      headers,
+      setHost: false,
+      maxHeaderSize: HEADER_LIMIT,
+    };
+
+    try {
+      if (secure) {
+        const secureAgent = new https.Agent({keepAlive: false, maxSockets: 1});
+        agent = secureAgent;
+        request = https.request({
+          ...common,
+          agent: secureAgent,
+          servername: isIP(originHost) ? undefined : originHost,
+          rejectUnauthorized: true,
+        });
+      } else {
+        const directAgent = new http.Agent({keepAlive: false, maxSockets: 1});
+        agent = directAgent;
+        request = http.request({...common, agent: directAgent});
+      }
+    } catch {
+      cleanup();
+      reject(new SafeFetchError('CONNECTION'));
+      return;
+    }
+
+    request.on('socket', socket => {
+      socket.once('connect', () => { tcpConnected = true; });
+      if (socket instanceof TLSSocket) {
+        socket.once('secureConnect', () => { secureConnected = true; });
+      }
+    });
+
+    request.on('error', error => {
+      fail(classifyRequestError(error, signal, tcpConnected, secureConnected, secure));
+    });
+    request.on('upgrade', (_response, socket) => {
+      socket.destroy();
+      fail(new SafeFetchError('RESPONSE_PROTOCOL'));
+    });
+
+    request.on('response', message => {
+      void (async () => {
+        if (signal.aborted) throw abortError(signal);
+        const status = message.statusCode;
+        if (status === undefined) throw new SafeFetchError('RESPONSE_PROTOCOL');
+        if (REDIRECT_STATUSES.has(status)) {
+          const location = redirectLocation(message);
+          message.destroy();
+          succeed({location});
+          return;
+        }
+
+        const coding = responseCoding(message);
+        const body = await readResponseBody(message, method, coding, maximum, signal);
+        if (signal.aborted) throw abortError(signal);
+        const safeHeaders = responseHeaders(message, coding);
+        const response = new Response(body, {
+          status,
+          statusText: message.statusMessage ?? '',
+          headers: safeHeaders,
+        });
+        succeed({response});
+      })().catch(error => {
+        const failure = error instanceof SafeFetchError
+          ? error
+          : classifyRequestError(error, signal, tcpConnected, secureConnected, secure);
+        fail(failure);
+      });
+    });
+
+    request.end();
+  });
+}

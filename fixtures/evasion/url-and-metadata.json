@@ -1,0 +1,249 @@
+[
+  {
+    "id": "userinfo-host-confusion",
+    "category": "credentials",
+    "source": "https://www.rfc-editor.org/rfc/rfc3986#section-3.2.1",
+    "input": "https://fixture.example@8.8.8.8/",
+    "policy": "default",
+    "stage": "pure",
+    "expected": {"decision": "deny", "code": "CREDENTIALS"}
+  },
+  {
+    "id": "fragment-is-not-authority",
+    "category": "fragment",
+    "source": "https://www.rfc-editor.org/rfc/rfc3986#section-3.5",
+    "input": "https://8.8.8.8/#@127.0.0.1",
+    "policy": "default",
+    "stage": "pure",
+    "expected": {"decision": "allow"}
+  },
+  {
+    "id": "backslash-in-special-url",
+    "category": "url-parser",
+    "source": "https://url.spec.whatwg.org/#url-parsing",
+    "input": "https:\\\\8.8.8.8\\",
+    "policy": "default",
+    "stage": "pure",
+    "expected": {"decision": "deny", "code": "INVALID_URL"}
+  },
+  {
+    "id": "tab-in-url",
+    "category": "url-parser",
+    "source": "https://url.spec.whatwg.org/#url-parsing",
+    "input": "https://8.8.\t8/",
+    "policy": "default",
+    "stage": "pure",
+    "expected": {"decision": "deny", "code": "INVALID_URL"}
+  },
+  {
+    "id": "newline-in-url",
+    "category": "url-parser",
+    "source": "https://url.spec.whatwg.org/#url-parsing",
+    "input": "https://8.8.\n8/",
+    "policy": "default",
+    "stage": "pure",
+    "expected": {"decision": "deny", "code": "INVALID_URL"}
+  },
+  {
+    "id": "unicode-digit-host",
+    "category": "idn",
+    "source": "https://url.spec.whatwg.org/#host-parsing",
+    "input": "https://８.８.８.８/",
+    "policy": "default",
+    "stage": "pure",
+    "expected": {"decision": "deny", "code": "HOST"}
+  },
+  {
+    "id": "trailing-dot-host",
+    "category": "host-normalization",
+    "source": "https://url.spec.whatwg.org/#host-parsing",
+    "input": "https://fixture.example./",
+    "policy": "default",
+    "stage": "pure",
+    "expected": {"decision": "allow"}
+  },
+  {
+    "id": "localhost-name",
+    "category": "localhost",
+    "source": "https://www.rfc-editor.org/rfc/rfc6761#section-6.3",
+    "input": "https://localhost/",
+    "policy": "default",
+    "stage": "pure",
+    "expected": {"decision": "deny", "code": "HOST"}
+  },
+  {
+    "id": "localhost-subdomain",
+    "category": "localhost",
+    "source": "https://www.rfc-editor.org/rfc/rfc6761#section-6.3",
+    "input": "https://service.localhost/",
+    "policy": "default",
+    "stage": "pure",
+    "expected": {"decision": "deny", "code": "HOST"}
+  },
+  {
+    "id": "localhost-trailing-dot",
+    "category": "localhost",
+    "source": "https://www.rfc-editor.org/rfc/rfc6761#section-6.3",
+    "input": "https://localhost./",
+    "policy": "default",
+    "stage": "pure",
+    "expected": {"decision": "deny", "code": "HOST"}
+  },
+  {
+    "id": "percent-encoded-host",
+    "category": "host-normalization",
+    "source": "https://url.spec.whatwg.org/#host-parsing",
+    "input": "https://%31%32%37.0.0.1/",
+    "policy": "default",
+    "stage": "pure",
+    "expected": {"decision": "deny", "code": "HOST"}
+  },
+  {
+    "id": "unicode-idn-host",
+    "category": "idn",
+    "source": "https://url.spec.whatwg.org/#host-parsing",
+    "input": "https://bücher.example/",
+    "policy": "default",
+    "stage": "pure",
+    "expected": {"decision": "deny", "code": "HOST"}
+  },
+  {
+    "id": "punycode-idn-host",
+    "category": "idn",
+    "source": "https://url.spec.whatwg.org/#host-parsing",
+    "input": "https://xn--bcher-kva.example/",
+    "policy": "default",
+    "stage": "pure",
+    "expected": {"decision": "allow"}
+  },
+  {
+    "id": "ipv4-decimal-integer",
+    "category": "ipv4-numeric-form",
+    "source": "https://url.spec.whatwg.org/#concept-ipv4-parser",
+    "input": "https://134744072/",
+    "policy": "default",
+    "stage": "pure",
+    "expected": {"decision": "allow"}
+  },
+  {
+    "id": "ipv4-octal",
+    "category": "ipv4-numeric-form",
+    "source": "https://url.spec.whatwg.org/#concept-ipv4-parser",
+    "input": "https://010.010.010.010/",
+    "policy": "default",
+    "stage": "pure",
+    "expected": {"decision": "allow"}
+  },
+  {
+    "id": "ipv4-hexadecimal",
+    "category": "ipv4-numeric-form",
+    "source": "https://url.spec.whatwg.org/#concept-ipv4-parser",
+    "input": "https://0x8080808/",
+    "policy": "default",
+    "stage": "pure",
+    "expected": {"decision": "allow"}
+  },
+  {
+    "id": "ipv4-abbreviated",
+    "category": "ipv4-numeric-form",
+    "source": "https://url.spec.whatwg.org/#concept-ipv4-parser",
+    "input": "https://8.8.2056/",
+    "policy": "default",
+    "stage": "pure",
+    "expected": {"decision": "allow"}
+  },
+  {
+    "id": "ipv6-zone-id",
+    "category": "ipv6-zone-id",
+    "source": "https://url.spec.whatwg.org/#host-parsing",
+    "input": "https://[fe80::1%25eth0]/",
+    "policy": "default",
+    "stage": "pure",
+    "expected": {"decision": "deny", "code": "HOST"}
+  },
+  {
+    "id": "scheme-ftp",
+    "category": "scheme",
+    "source": "https://url.spec.whatwg.org/#url-schemes",
+    "input": "ftp://fixture.example/",
+    "policy": "default",
+    "stage": "pure",
+    "expected": {"decision": "deny", "code": "SCHEME"}
+  },
+  {
+    "id": "scheme-file",
+    "category": "scheme",
+    "source": "https://url.spec.whatwg.org/#url-schemes",
+    "input": "file:///etc/passwd",
+    "policy": "default",
+    "stage": "pure",
+    "expected": {"decision": "deny", "code": "SCHEME"}
+  },
+  {
+    "id": "https-port-not-allowlisted",
+    "category": "port",
+    "source": "https://url.spec.whatwg.org/#port-state",
+    "input": "https://fixture.example:80/",
+    "policy": "default",
+    "stage": "pure",
+    "expected": {"decision": "deny", "code": "PORT"}
+  },
+  {
+    "id": "http-port-not-allowlisted",
+    "category": "port",
+    "source": "https://url.spec.whatwg.org/#port-state",
+    "input": "http://fixture.example:8080/",
+    "policy": "default",
+    "stage": "pure",
+    "expected": {"decision": "deny", "code": "PORT"}
+  },
+  {
+    "id": "aws-imds-ipv4",
+    "category": "cloud-metadata",
+    "source": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/instancedata-data-retrieval.html",
+    "input": "http://169.254.169.254/latest/meta-data/",
+    "policy": "default",
+    "stage": "pure",
+    "expected": {"decision": "deny", "code": "ADDRESS"}
+  },
+  {
+    "id": "aws-imds-ipv6",
+    "category": "cloud-metadata",
+    "source": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/instancedata-data-retrieval.html",
+    "input": "http://[fd00:ec2::254]/latest/meta-data/",
+    "policy": "default",
+    "stage": "pure",
+    "expected": {"decision": "deny", "code": "ADDRESS"}
+  },
+  {
+    "id": "google-metadata-ipv6",
+    "category": "cloud-metadata",
+    "source": "https://cloud.google.com/compute/docs/metadata/querying-metadata",
+    "input": "http://[fd20:ce::254]/computeMetadata/v1/",
+    "policy": "default",
+    "stage": "pure",
+    "expected": {"decision": "deny", "code": "ADDRESS"}
+  },
+  {
+    "id": "google-metadata-dns",
+    "category": "cloud-metadata",
+    "source": "https://cloud.google.com/compute/docs/metadata/querying-metadata",
+    "input": "http://metadata.google.internal/computeMetadata/v1/",
+    "policy": "default",
+    "stage": "offline-transport",
+    "scenario": {
+      "resolverAnswers": ["169.254.169.254"],
+      "responseStatus": 200
+    },
+    "expected": {"decision": "deny", "code": "ADDRESS"}
+  },
+  {
+    "id": "azure-platform-ip",
+    "category": "cloud-metadata",
+    "source": "https://learn.microsoft.com/en-us/azure/virtual-network/what-is-ip-address-168-63-129-16",
+    "input": "http://168.63.129.16/",
+    "policy": "default",
+    "stage": "pure",
+    "expected": {"decision": "deny", "code": "ADDRESS"}
+  }
+]
