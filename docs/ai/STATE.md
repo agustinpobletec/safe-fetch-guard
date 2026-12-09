@@ -207,3 +207,7 @@ Owner approved ADR 0003 and Phase 2 implementation. Begin with red tests for fix
 - Used syntax-only example checks under ADR 0008. The alternative was an isolated framework package with its own verified lockfile. Copilot left that lockfile missing, and the registry was unavailable locally. Express, Fastify and the Next.js handler are not executed in CI. Framework runtime compatibility remains unverified.
 - Kept the comparison neutral because verified behavior for competing packages was insufficient for the claims proposed. The alternative was to add a versioned comparison after obtaining direct evidence.
 - Used a labeled owner placeholder for conduct reports because the private contact is unverified. The alternative is an owner-confirmed private channel.
+
+## Phase 5 merge and main CI
+
+Phase 5 merged into main in commit 0ea6ee13d2b4dbb0c5b3fd3a3049fb17ba95ebe2. [Main CI](https://github.com/agustinpobletec/safe-fetch-guard/actions/runs/48248160572) passed on Ubuntu with Node 22, 24 and 26 and on Windows with Node 26. Each job passed 126 of 126 tests in both coverage passes. Hosted CI validates the loopback transport tests because the local environment blocks loopback connections. Phase 6 awaits separate authorization.
