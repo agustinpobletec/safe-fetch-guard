@@ -33,3 +33,19 @@ class AddressTests(unittest.TestCase):
                 address = parse_address(text)
                 assert address is not None
                 self.assertEqual(is_public(address), expected)
+
+    def test_embedded_ipv4(self):
+        from safe_fetch_guard._ip import embedded_ipv4, parse_prefix
+
+        for address_text, prefix_text in (
+            ("::ffff:8.8.8.8", "::ffff:0:0/96"),
+            ("64:ff9b::808:808", "64:ff9b::/96"),
+            ("2001:4860:804::", "2001:4860::/32"),
+        ):
+            with self.subTest(text=address_text):
+                address = parse_address(address_text)
+                assert address is not None
+                self.assertEqual(
+                    embedded_ipv4(address, parse_prefix(prefix_text)),
+                    parse_address("8.8.8.8" if prefix_text.endswith("/96") else "8.4.0.0"),
+                )

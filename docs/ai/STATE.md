@@ -211,3 +211,16 @@ Owner approved ADR 0003 and Phase 2 implementation. Begin with red tests for fix
 ## Phase 5 merge and main CI
 
 Phase 5 merged into main in commit 0ea6ee13d2b4dbb0c5b3fd3a3049fb17ba95ebe2. [Main CI](https://github.com/agustinpobletec/safe-fetch-guard/actions/runs/48248160572) passed on Ubuntu with Node 22, 24 and 26 and on Windows with Node 26. Each job passed 126 of 126 tests in both coverage passes. Hosted CI validates the loopback transport tests because the local environment blocks loopback connections. Phase 6 awaits separate authorization.
+
+## Phase 6 checkpoint (2026-12-09)
+
+- **Done.** The owner authorized the Python port. Verified the four Phase 5 CI jobs on the exact merge SHA. The local checkout is an older dirty Phase 5 worktree. Git pull cannot write FETCH_HEAD and local HTTPS cannot resolve GitHub. Created the Phase 6 branch from the verified remote main and committed only the Phase 5 CI entry before writing Python.
+- **Done.** Added a numeric IP parser, range tables from the TypeScript reference, and RFC 6052 extraction. Python 3.12 ran four unittest methods successfully, including deterministic canonical parser checks with seed 0x5EEDC0DE. Missing parser, range classifier, and extraction imports produced red tests before their implementations.
+- **In progress.** Local check-all passed context, lint, and build and reached transport tests. Independent loopback connection returned EACCES. Use hosted CI for transport validation. The Python transport and CI matrix have yet to be implemented.
+- **Next.** Complete IP property/corpus coverage, define the parity ADR, then implement URL validation and the remaining Python modules. No release approval or merge has been requested.
+
+### Decisiones y dudas para el propietario
+
+- Used an API fast-forward on the authorized branch because local Git metadata is read-only. The existing Phase 5 working changes were preserved.
+- CPython's official status table lists 3.11–3.15 as supported and 3.10 as end-of-life. Treat 3.10 as a non-blocking check per the approved plan. The PyPI name lookup could not be verified because local DNS and the web lookup were unavailable.
+- Independent contract review flagged WHATWG URL normalization, absolute deadline enforcement during DNS and slow reads, TLS IP identity without SNI, aggregate response header limits, and concatenated gzip members as parity acceptance points.

@@ -64,7 +64,7 @@ class Prefix(NamedTuple):
     length: int
 
 
-def _prefix(text: str) -> Prefix:
+def parse_prefix(text: str) -> Prefix:
     host, _, length_text = text.partition("/")
     address = parse_address(host)
     if address is None or not re.fullmatch(r"0|[1-9][0-9]{0,2}", length_text):
@@ -82,7 +82,7 @@ def _contains(prefix: Prefix, address: Address) -> bool:
     )
 
 # Range snapshot from packages/ts/src/ip.ts.
-_BLOCKED = tuple(_prefix(text) for text in """
+_BLOCKED = tuple(parse_prefix(text) for text in """
   0.0.0.0/8 10.0.0.0/8 100.64.0.0/10 127.0.0.0/8 169.254.0.0/16
   172.16.0.0/12 192.0.0.0/24 192.0.2.0/24 192.31.196.0/24 192.52.193.0/24
   192.88.99.0/24 192.168.0.0/16 192.175.48.0/24 198.18.0.0/15 198.51.100.0/24
@@ -91,7 +91,7 @@ _BLOCKED = tuple(_prefix(text) for text in """
 """.split())
 
 # Range snapshot from packages/ts/src/ip.ts.
-_ALLOCATED = tuple(_prefix(text) for text in """
+_ALLOCATED = tuple(parse_prefix(text) for text in """
   2001:200::/23 2001:400::/23 2001:600::/23 2001:800::/22 2001:c00::/23
   2001:e00::/23 2001:1200::/23 2001:1400::/22 2001:1800::/23 2001:1a00::/23
   2001:1c00::/22 2001:2000::/19 2001:4000::/23 2001:4200::/23 2001:4400::/23
@@ -106,3 +106,43 @@ def is_public(address: Address) -> bool:
     return not any(_contains(prefix, address) for prefix in _BLOCKED) and (
         address.bits == 32 or any(_contains(prefix, address) for prefix in _ALLOCATED)
     )
+
+MAPPED = parse_prefix("::ffff:0:0/96")
+WELL_KNOWN = parse_prefix("64:ff9b::/96")
+_LOCAL_TRANSLATION = parse_prefix("64:ff9b:1::/48")
+
+
+def translation_prefixes(texts: tuple[str, ...]) -> tuple[Prefix, ...]:
+    result = [WELL_KNOWN]
+    for text in texts:
+        prefix = parse_prefix(text)
+        if prefix.address.bits != 128 or prefix.length not in (32, 40, 48, 56, 64, 96):
+            raise ValueError("Invalid translation prefix")
+        permitted = _contains(_LOCAL_TRANSLATION, prefix.address) or any(
+            item.length <= prefix.length and _contains(item, prefix.address)
+            for item in _ALLOCATED
+        )
+        overlaps = any(
+            _contains(item, prefix.address) or _contains(prefix, item.address)
+            for item in (*_BLOCKED, *result)
+        )
+        if not permitted or overlaps:
+            raise ValueError("Invalid translation prefix")
+        result.append(prefix)
+    return tuple(result)
+
+
+def embedded_ipv4(address: Address, prefix: Prefix) -> Address | None:
+    """Read an RFC 6052 address, including the reserved octet and suffix rules."""
+    if not _contains(prefix, address):
+        return None
+    if prefix.length == 96:
+        return Address(32, address.value & 0xffff_ffff)
+    high_bits = 64 - prefix.length
+    low_bits = 32 - high_bits
+    suffix_bits = 56 - low_bits
+    if (address.value >> 56) & 255 or address.value & ((1 << suffix_bits) - 1):
+        return None
+    high = (address.value >> 64) & ((1 << high_bits) - 1)
+    low = (address.value >> suffix_bits) & ((1 << low_bits) - 1)
+    return Address(32, (high << low_bits) | low)
