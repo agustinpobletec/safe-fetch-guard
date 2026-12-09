@@ -1,0 +1,269 @@
+name: Prepare and publish release
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+  workflow_dispatch:
+    inputs:
+      publish_confirmation:
+        description: Enter exactly PUBLISH followed by the selected version tag (for example, PUBLISH v1.2.3).
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: Build and verify release artifacts
+    if: ${{ github.event.repository.visibility == 'public' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    outputs:
+      release_commit: ${{ steps.release-commit.outputs.sha }}
+    permissions:
+      contents: read
+    steps:
+      # actions/checkout v7.0.1; tag ref resolves directly to a commit.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # actions/setup-node v7.2.0; tag ref resolves directly to a commit.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 26
+          package-manager-cache: false
+      - name: Require the release commit to be on main
+        id: release-commit
+        run: |
+          git show-ref --verify --quiet refs/remotes/origin/main || {
+            echo "::error::Could not find origin/main; refusing to prepare a release."
+            exit 1
+          }
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" refs/remotes/origin/main; then
+            echo "::error::The selected release commit is not reachable from main."
+            exit 1
+          fi
+          echo "sha=$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+      - name: Install locked development dependencies
+        working-directory: packages/ts
+        run: npm ci --ignore-scripts
+      - name: Lint, build, test and verify package contents
+        working-directory: packages/ts
+        run: |
+          npm run lint
+          npm run build
+          npm test
+          npm run verify:pack
+      - name: Create tarball, SBOM and digest file
+        working-directory: packages/ts
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/release-assets"
+          npm pack --json --ignore-scripts --pack-destination "$RUNNER_TEMP/release-assets" > "$RUNNER_TEMP/npm-pack.json"
+          archive_name="$(node -e '
+            const fs = require("node:fs");
+            const path = require("node:path");
+            const entries = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
+            const filename = entries.length === 1 && entries[0].filename;
+            if (typeof filename !== "string" || path.basename(filename) !== filename || !filename.endsWith(".tgz")) {
+              throw new Error("npm pack did not return one safe tarball filename.");
+            }
+            process.stdout.write(filename);
+          ' "$RUNNER_TEMP/npm-pack.json")"
+          sbom_name="${archive_name%.tgz}.cdx.json"
+          sbom_directory="$RUNNER_TEMP/sbom"
+          mkdir -p "$sbom_directory"
+          cp package.json package-lock.json "$sbom_directory/"
+          (
+            cd "$sbom_directory"
+            npm sbom --omit=dev --package-lock-only --sbom-format=cyclonedx
+          ) > "$RUNNER_TEMP/sbom.raw.json"
+          SBOM_RAW_PATH="$RUNNER_TEMP/sbom.raw.json" \
+            SBOM_PATH="$RUNNER_TEMP/release-assets/$sbom_name" \
+            node <<'NODE'
+          const fs = require('node:fs');
+          const manifest = JSON.parse(fs.readFileSync('package.json', 'utf8'));
+          const sbom = JSON.parse(fs.readFileSync(process.env.SBOM_RAW_PATH, 'utf8'));
+          const component = sbom.metadata && sbom.metadata.component;
+          const packageRef = `${manifest.name}@${manifest.version}`;
+          const encodedName = manifest.name.split('/').map(encodeURIComponent).join('/');
+          if (sbom.bomFormat !== 'CycloneDX' ||
+              !component ||
+              component.version !== manifest.version ||
+              component.purl !== `pkg:npm/${encodedName}@${manifest.version}` ||
+              component['bom-ref'] !== packageRef ||
+              !Array.isArray(sbom.components) ||
+              sbom.components.length !== 0) {
+            throw new Error('CycloneDX SBOM identity or runtime dependency list is invalid.');
+          }
+          component.name = manifest.name;
+          fs.writeFileSync(process.env.SBOM_PATH, `${JSON.stringify(sbom, null, 2)}\n`);
+          NODE
+          cd "$RUNNER_TEMP/release-assets"
+          sha256sum ./* > SHA256SUMS.txt
+      # actions/upload-artifact v7.0.2; tag ref resolves directly to a commit.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: release-assets
+          path: ${{ runner.temp }}/release-assets/*
+          if-no-files-found: error
+          retention-days: 14
+
+  publish:
+    name: Publish after explicit authorization
+    needs: verify
+    if: ${{ github.event_name == 'workflow_dispatch' && github.event.repository.visibility == 'public' && github.repository == 'agustinpobletec/safe-fetch-guard' && github.repository_owner == 'agustinpobletec' && github.ref_type == 'tag' && startsWith(github.ref_name, 'v') && inputs.publish_confirmation == format('PUBLISH {0}', github.ref_name) && vars.NPM_TRUSTED_PUBLISHING_ENABLED == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: npm-release
+    permissions:
+      contents: write
+      id-token: write
+    steps:
+      # actions/checkout v7.0.1; tag ref resolves directly to a commit.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.ref }}
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Require the publish checkout to match the verified commit
+        env:
+          VERIFIED_RELEASE_COMMIT: ${{ needs.verify.outputs.release_commit }}
+        run: |
+          set -euo pipefail
+          checked_out_commit="$(git rev-parse HEAD)"
+          if [[ "$checked_out_commit" != "$VERIFIED_RELEASE_COMMIT" ]]; then
+            echo "::error::The tag changed after verification; refusing to publish."
+            exit 1
+          fi
+      # actions/download-artifact v8.0.2; tag ref resolves directly to a commit.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: release-assets
+          path: release-assets
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # actions/setup-node v7.2.0
+        with:
+          node-version: 26
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+      - name: Require npm CLI with trusted-publishing support
+        run: |
+          node -e "
+            const version = require('node:child_process')
+              .execFileSync('npm', ['--version'], {encoding: 'utf8'})
+              .trim().split('.').map(Number);
+            if (version[0] < 11 || (version[0] === 11 && version[1] < 5) ||
+                (version[0] === 11 && version[1] === 5 && version[2] < 1)) {
+              throw new Error('npm 11.5.1 or later is required for trusted publishing');
+            }
+          "
+      - name: Verify tag, SBOM, and exact release asset set
+        env:
+          VERIFIED_RELEASE_COMMIT: ${{ needs.verify.outputs.release_commit }}
+        run: |
+          set -euo pipefail
+          node <<'NODE'
+          const fs = require('node:fs');
+          const manifest = JSON.parse(fs.readFileSync('packages/ts/package.json', 'utf8'));
+          const actual = fs.readdirSync('release-assets').sort();
+          const archives = actual.filter((name) => name.endsWith('.tgz'));
+          const sboms = actual.filter((name) => name.endsWith('.cdx.json'));
+          if (archives.length !== 1 || sboms.length !== 1) {
+            throw new Error('Expected exactly one npm tarball and one CycloneDX SBOM.');
+          }
+          const archiveName = archives[0];
+          const sbomName = sboms[0];
+          if (sbomName !== archiveName.replace(/\.tgz$/, '.cdx.json')) {
+            throw new Error('SBOM filename does not match the npm tarball filename.');
+          }
+          const expected = ['SHA256SUMS.txt', archiveName, sbomName].sort();
+          if (process.env.GITHUB_REF_NAME !== `v${manifest.version}` ||
+              JSON.stringify(actual) !== JSON.stringify(expected)) {
+            throw new Error('Release tag or artifact file set does not match the package.');
+          }
+
+          const sbom = JSON.parse(fs.readFileSync(`release-assets/${sbomName}`, 'utf8'));
+          const component = sbom.metadata && sbom.metadata.component;
+          const packageRef = `${manifest.name}@${manifest.version}`;
+          const encodedName = manifest.name.split('/').map(encodeURIComponent).join('/');
+          if (sbom.bomFormat !== 'CycloneDX' ||
+              !component ||
+              component.name !== manifest.name ||
+              component.version !== manifest.version ||
+              component.purl !== `pkg:npm/${encodedName}@${manifest.version}` ||
+              component['bom-ref'] !== packageRef ||
+              !Array.isArray(sbom.components) ||
+              sbom.components.length !== 0) {
+            throw new Error('CycloneDX SBOM identity or runtime dependency list is invalid.');
+          }
+
+          const checksumLines = fs.readFileSync('release-assets/SHA256SUMS.txt', 'utf8')
+            .trim().split(/\r?\n/);
+          const checksumNames = checksumLines.map((line) => {
+            const match = /^[0-9a-f]{64}  \.\/(.+)$/.exec(line);
+            if (!match) throw new Error('Checksum file contains an invalid entry.');
+            return match[1];
+          }).sort();
+          if (JSON.stringify(checksumNames) !== JSON.stringify([archiveName, sbomName].sort())) {
+            throw new Error('Checksum file does not cover exactly the expected release files.');
+          }
+          NODE
+          cd release-assets
+          sha256sum --check SHA256SUMS.txt
+          git fetch --no-tags origin "refs/tags/$GITHUB_REF_NAME:refs/tags/verified-release"
+          tag_commit="$(git rev-parse 'refs/tags/verified-release^{commit}')"
+          if [[ "$tag_commit" != "$VERIFIED_RELEASE_COMMIT" ]]; then
+            echo "::error::The release tag no longer points to the verified commit."
+            exit 1
+          fi
+          shopt -s nullglob
+          archives=(./*.tgz)
+          test "${#archives[@]}" -eq 1
+          tar -xOf "${archives[0]}" package/package.json > "$RUNNER_TEMP/release-package.json"
+          cd ..
+          RELEASE_PACKAGE_MANIFEST="$RUNNER_TEMP/release-package.json" node <<'NODE'
+          const fs = require('node:fs');
+          const source = JSON.parse(fs.readFileSync('packages/ts/package.json', 'utf8'));
+          const packed = JSON.parse(fs.readFileSync(process.env.RELEASE_PACKAGE_MANIFEST, 'utf8'));
+          if (packed.name !== source.name || packed.version !== source.version) {
+            throw new Error('Tarball package identity does not match the checked-out manifest.');
+          }
+          NODE
+      - name: Create a draft GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" --draft --verify-tag --generate-notes --repo "$GITHUB_REPOSITORY"
+      - name: Attach the tarball, SBOM and digests to the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$GITHUB_REF_NAME" release-assets/* --repo "$GITHUB_REPOSITORY"
+      - name: Reconfirm the release tag before npm publication
+        env:
+          VERIFIED_RELEASE_COMMIT: ${{ needs.verify.outputs.release_commit }}
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin "refs/tags/$GITHUB_REF_NAME:refs/tags/verified-release"
+          tag_commit="$(git rev-parse 'refs/tags/verified-release^{commit}')"
+          if [[ "$tag_commit" != "$VERIFIED_RELEASE_COMMIT" ]]; then
+            echo "::error::The release tag changed before npm publication."
+            exit 1
+          fi
+      - name: Publish to npm using trusted publishing and provenance
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          archives=(release-assets/*.tgz)
+          test "${#archives[@]}" -eq 1
+          npm publish "${archives[0]}" --access public
+      - name: Publish the GitHub release after npm succeeds
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release edit "$GITHUB_REF_NAME" --draft=false --repo "$GITHUB_REPOSITORY"
