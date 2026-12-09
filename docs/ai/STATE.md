@@ -4,7 +4,7 @@ Last updated: 2026-12-09
 
 ## Current phase
 
-Phases 1–4 are complete on `main`. Phase 5 documentation has been merged into `main` with owner approval. Phase 6 awaits separate authorization.
+Phases 1–4 are complete on `main`. Phase 5 documentation has been merged into `main` with owner approval. Phase 6 is authorized and active on `phase-6-python-port`.
 
 ## Completed tasks
 
@@ -224,3 +224,7 @@ Phase 5 merged into main in commit 0ea6ee13d2b4dbb0c5b3fd3a3049fb17ba95ebe2. [Ma
 - Used an API fast-forward on the authorized branch because local Git metadata is read-only. The existing Phase 5 working changes were preserved.
 - CPython's official status table lists 3.11–3.15 as supported and 3.10 as end-of-life. Treat 3.10 as a non-blocking check per the approved plan. The PyPI name lookup could not be verified because local DNS and the web lookup were unavailable.
 - Independent contract review flagged WHATWG URL normalization, absolute deadline enforcement during DNS and slow reads, TLS IP identity without SNI, aggregate response header limits, and concatenated gzip members as parity acceptance points.
+
+### Hosted baseline for the Python port
+
+[CI run 48363736086](https://github.com/agustinpobletec/safe-fetch-guard/actions/runs/48363736086) passed its four Node jobs for `da88ad2`. Python execution and coverage remain pending in hosted CI.
