@@ -1,10 +1,10 @@
 # Project state
 
-Last updated: 2026-12-08
+Last updated: 2026-12-09
 
 ## Current phase
 
-Phase 3 local work is complete on `phase-3-tests`. The complete branch diff has received an independent read-only review with no critical or high findings. Hosted CI remains unverified, branch coverage is below the requested 97% margin, and Phase 4 is not authorized.
+Phase 3 is closed on `main` after the owner accepted the green `phase-3-tests` matrix as validation for Phases 2 and 3. The branch diff received an independent read-only review with no critical or high findings. Phase 4 is authorized and active on `phase-4-supply-chain`.
 
 ## Completed tasks
 
@@ -120,14 +120,21 @@ Owner approved ADR 0003 and Phase 2 implementation. Begin with red tests for fix
 
 - Workflow triggers in `.github/workflows/ci.yml` are `push` on all branches, `pull_request` with no base-branch filter, and `workflow_dispatch`. The private repository should therefore start the workflow on PR creation when Actions is enabled and the workflow exists on the relevant branch.
 - The pinned action refs were verified through the official GitHub API as commit objects: checkout `11bd71901bbe5b1630ceea73d27597364c9af683` (v4.2.2), setup-node `49933ea5288caeca8642d1e84afbd3f7d6820020` (v4.4.0), and setup-python `a26af69be951a213d495a4c3e4e4022e16d87065` (v5.6.0). Latest releases observed in that verification were checkout v7.0.1, setup-node v7.2.0, and setup-python v7.1.0; the verified pins were retained.
-- The Phase 3 push CI and matrix results are recorded in the following hosted CI section. Node 22/24 have now been verified by hosted Ubuntu jobs, but the pull-request CI has not yet run. Workflow tests use injected DNS and loopback servers; repository changes cannot guarantee an OS-level egress restriction on hosted runners.
-- Next owner: project maintainer to open the PR and provide its URL. Do not merge or begin Phase 4 until the PR CI passes and the owner confirms the merge.
+- The Phase 3 push CI and matrix results are recorded in the following hosted CI section. Node 22/24 have now been verified by hosted Ubuntu jobs. Workflow tests use injected DNS and loopback servers; repository changes cannot guarantee an OS-level egress restriction on hosted runners.
+- The owner chose a local merge without a PR after accepting `phase-3-tests` CI as validation for Phases 2 and 3. The PR-triggered workflow was therefore not run.
 
 ## Phase 3 hosted CI verification (2026-12-08)
 
 - The push-triggered workflow run [48204603136](https://github.com/agustinpobletec/safe-fetch-guard/actions/runs/48204603136) for `phase-3-tests` at `ba714ae6eb0f9bcc498aef765fc01278b60553d7` completed successfully. All four expected jobs passed: Node 22, 24 and 26 on `ubuntu-latest`, plus Node 26 on `windows-latest`. Each job completed locked installation, lint, ESM/CJS build, tests with coverage, tarball verification and context validation.
 - The Node 22 job log confirms 126/126 tests passed, with 100.00% lines, 96.40% branches and 98.73% functions; the tarball and context checks also passed. This is hosted evidence for Node 22/24, which were unavailable locally. The 97% branch target remains unmet.
 - Yellow workflow annotation: the pinned `actions/checkout`, `actions/setup-node` and `actions/setup-python` revisions target the deprecated Node.js 20 runtime and GitHub forced them onto Node.js 24. This is non-blocking and needs an approved, verified action update in Phase 4. The Node 22 log also shows a Punycode deprecation warning and a non-blocking npm cache-save contention between matrix jobs.
-- No workflow run exists for `phase-2-core`. The branch points to `c14f1d2`, where `.github/workflows/ci.yml` is absent, so its earlier push could not trigger this workflow. Do not report Phase 2 CI as passing; no rerun was performed.
-- No PR is currently open for `phase-3-tests` into `main`; the PR-triggered run is pending. The owner will open the PR and provide its URL before PR checks or merge can be verified.
-- A zero-byte untracked root file named `git` remains in the local worktree. It is not part of the pushed branch or PR diff; defer its requested cleanup until the post-merge local `main` update.
+- No workflow run exists for `phase-2-core`. The branch points to `c14f1d2`, where `.github/workflows/ci.yml` is absent, so its earlier push could not trigger this workflow. The owner explicitly accepted the complete green `phase-3-tests` matrix as validation for both phases.
+- Before merging, the root file `git` was shown to the owner as empty and zero bytes; it was removed with the owner's explicit authorization.
+
+## Phase 3 closure and main CI (2026-12-09)
+
+- Created local merge commit `d393b8dd3eaffbd6a975f076dc8d8ea786f3b84f` (`merge: phases 1-3 (core, tests and CI)`) on `main` using `--no-ff`; no conflicts occurred.
+- `python scripts/check-all` passed on the merged `main`: context validation, lint, ESM/CJS build and all 126 tests. Coverage was 100.00% lines, 96.19% branches and 98.73% functions; all configured 95% gates passed. The separate 97% branch margin remains unmet, with the known residuals documented above.
+- Pushed `main` to `origin`. A fetch confirmed local `main` and `origin/main` both point to `d393b8dd3eaffbd6a975f076dc8d8ea786f3b84f`, with a clean worktree.
+- Hosted CI run [48223503684](https://github.com/agustinpobletec/safe-fetch-guard/actions/runs/48223503684) for that `main` commit completed successfully across all four jobs: Node 22, 24 and 26 on Ubuntu, plus Node 26 on Windows. Lint, builds, tests, archive verification and context validation passed in the matrix.
+- Created `phase-4-supply-chain` from the verified `main` commit. Phase 4 is in progress; next owner is the coordinating agent.
