@@ -95,6 +95,15 @@ test('DNS timeout prevents late dialing', async () => {
   await new Promise(resolve => setImmediate(resolve))
   assert.equal(calls,0)
 })
+test('DNS errors do not reveal resolver details, URL paths, or query values', async () => {
+  const secret = '10.23.45.67-private-dns-result'
+  await assert.rejects(runFetch('https://fixture.example/private-path?token='+secret,{},{
+    lookup:async () => {throw new Error(secret)},
+    request:async () => {throw new Error('request must not run')}
+  }),error => error.code === 'DNS' &&
+    ![error.message,JSON.stringify(error),error.stack].some(value => value.includes(secret)) &&
+    ![error.message,JSON.stringify(error),error.stack].some(value => value.includes('private-path')))
+})
 test('total deadline aborts an active request', async () => {
   let requestSignal
   await assert.rejects(runFetch('https://fixture.example/',{timeoutMs:10},{
