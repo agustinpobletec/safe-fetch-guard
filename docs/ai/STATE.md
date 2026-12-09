@@ -4,7 +4,7 @@ Last updated: 2026-12-08
 
 ## Current phase
 
-Phase 3 authorized. Testing, coverage and CI work is in progress on `phase-3-tests`; Phase 4 is not authorized.
+Phase 3 implementation and local validation are complete on `phase-3-tests`. Full independent review of the branch diff and hosted CI remain unverified; Phase 4 is not authorized.
 
 ## Completed tasks
 
