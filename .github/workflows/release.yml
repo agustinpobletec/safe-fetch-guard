@@ -29,11 +29,22 @@ jobs:
       # actions/checkout v7.0.1; tag ref resolves directly to a commit.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
+          fetch-depth: 0
           persist-credentials: false
       # actions/setup-node v7.2.0; tag ref resolves directly to a commit.
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: 26
+      - name: Require the release commit to be on main
+        run: |
+          git show-ref --verify --quiet refs/remotes/origin/main || {
+            echo "::error::Could not find origin/main; refusing to prepare a release."
+            exit 1
+          }
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" refs/remotes/origin/main; then
+            echo "::error::The selected release commit is not reachable from main."
+            exit 1
+          fi
       - name: Install locked development dependencies
         working-directory: packages/ts
         run: npm ci --ignore-scripts

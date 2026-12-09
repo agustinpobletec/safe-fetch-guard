@@ -12,7 +12,7 @@ This document describes a future release procedure. The package has not been pub
 
 ## Build and publish
 
-1. Push the version tag `vX.Y.Z` for the reviewed `main` commit. The tag-triggered run verifies, tests, packs the package, generates a CycloneDX SBOM, calculates SHA-256 digests, and stores the files as a short-lived Actions artifact. A tag push alone does not publish to npm.
+1. Push the version tag `vX.Y.Z` for the reviewed `main` commit. The workflow rejects tags whose commit is not reachable from `main`. The tag-triggered run verifies, tests, packs the package, generates a CycloneDX SBOM, calculates SHA-256 digests, and stores the files as a short-lived Actions artifact. A tag push alone does not publish to npm.
 2. In GitHub, open **Actions** → **Prepare and publish release** → **Run workflow**. Select the version tag, enter the exact confirmation `PUBLISH vX.Y.Z`, and start the workflow. The publish job is additionally gated to the public `agustinpobletec/safe-fetch-guard` repository, the configured variable, and the `npm-release` environment.
 3. Review the environment deployment and approve it manually. The workflow re-verifies the tag and artifact checksums, creates a draft GitHub release, attaches the tarball, SBOM, and digest file, and runs `npm publish --access public --provenance` using npm OIDC trusted publishing. It marks the GitHub release as published only after the npm command succeeds.
 4. Confirm the npm version page and GitHub release. Record the CI run, source commit, tag, artifact checksums, and SBOM with the release evidence. Do not rerun a failed publish blindly: first determine whether npm accepted the version, because npm package name/version pairs cannot be reused after publication.

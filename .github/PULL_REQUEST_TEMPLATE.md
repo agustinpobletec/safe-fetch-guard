@@ -15,4 +15,4 @@ List commands run and their results. Identify checks still pending. For policy c
 - [ ] Workflow changes keep least-privilege permissions, immutable action pins, and manual release gates.
 - [ ] Package changes keep runtime dependencies at zero and pass the packed ESM, CJS, and type checks.
 - [ ] Relevant design changes link an ADR. Any dependency or permission change has a rationale.
-- [ ] The author recorded evidence for applicable items in docs/ai/DEFINITION_OF_DONE.md.
+- [ ] The author recorded evidence and unverified checks in docs/ai/STATE.md using docs/ai/DEFINITION_OF_DONE.md as the acceptance criteria.
