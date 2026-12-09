@@ -25,3 +25,12 @@ Phase 1 design approved with amendments. Phase 2 requires explicit approval.
 
 Owner approved the revised design. Updated the API, threat model and architecture, recorded ADR 0002, added eight offline translated-address fixtures and a README evidence gate. No production or harness code added. Runtime pinning, decoding and cross-language fixture parity await implementation. Next owner: project maintainer for the separate Phase 2 authorization.
 - Verification: check-all passed (36 context files). Lint, tests and build remain scheduled for Phase 2. Parsed all eight fixture IDs and checked their embedded IPv4 classifications offline. No runtime conformance result is claimed.
+
+## Agent environment sync (2026-12-08)
+
+- Copilot customizations are derived, not canonical: `.agents/skills/` remains the canonical skill source and `.codex/agents/` remains the canonical role source. Existing Codex files and `AGENTS.md` remain unchanged.
+- Copilot skills, agents, project instructions, and area-specific instruction files live under `.github/`. Skills are complete copies, including any nested references or assets; agents retain the source instructions and receive a harness-specific tool list.
+- Run `python scripts/sync-agent-env` to check generated files. It reports drift without writing. Run `python scripts/sync-agent-env --write` to update missing or changed generated files; it never deletes extra files. `python scripts/check-context` runs this check as part of context validation.
+- Keep changes in the canonical sources, then regenerate Copilot copies. Do not edit generated `.github/skills/` or `.github/agents/` copies by hand; review the sync output and include only intended generated files in commits.
+- Verification: `python scripts/check-context` passed (36 context files); `python scripts/check-all` passed context validation and skipped lint, tests, and build because their Phase 2 commands remain TBD.
+- VS Code documentation confirms Copilot's project locations and nested `AGENTS.md` discovery, but runtime discovery in this installation remains unverified because the VS Code CLI did not report a Copilot extension. Verify the workspace customizations in VS Code before relying on them.

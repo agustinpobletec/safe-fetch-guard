@@ -1,0 +1,300 @@
+#!/usr/bin/env python3
+"""Check or generate the derived GitHub Copilot workspace customizations."""
+
+import argparse
+import json
+import re
+import sys
+import tomllib
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+COPILOT = ROOT / ".github"
+REQUIRED_SKILLS = {
+    "phase-runner",
+    "ssrf-threat-modeling",
+    "evasion-corpus-builder",
+    "ts-library-dev",
+    "python-port-parity",
+    "supply-chain-hardening",
+    "security-code-review",
+    "release-management",
+    "docs-writer",
+    "community-issue-crafter",
+    "research-notes",
+}
+REQUIRED_AGENTS = {
+    "architect",
+    "implementer",
+    "tester",
+    "security-reviewer",
+    "docs-writer",
+    "release-engineer",
+    "community-manager",
+}
+AGENT_TOOLS = {
+    "architect": ["read", "search", "edit"],
+    "implementer": ["read", "search", "edit", "execute"],
+    "tester": ["read", "search", "edit", "execute"],
+    "security-reviewer": ["read", "search"],
+    "docs-writer": ["read", "search", "edit", "execute"],
+    "release-engineer": ["read", "search", "edit", "execute"],
+    "community-manager": ["read", "search", "edit"],
+}
+
+
+def yaml_scalar(raw):
+    """Parse the scalar subset used in customization frontmatter."""
+    raw = raw.strip()
+    if raw.startswith('"'):
+        value = json.loads(raw)
+    elif raw.startswith("'") and re.fullmatch(r"'(?:[^']|'')*'", raw):
+        value = raw[1:-1].replace("''", "'")
+    elif raw.startswith("["):
+        value = json.loads(raw)
+    else:
+        if not re.fullmatch(r"[A-Za-z0-9_./*+-]+", raw):
+            raise ValueError("quote this frontmatter value")
+        value = raw
+    return value
+
+
+def parse_frontmatter(data, required):
+    lines = data.splitlines()
+    if not lines or lines[0] != "---":
+        raise ValueError("missing YAML frontmatter opener")
+    try:
+        end = lines.index("---", 1)
+    except ValueError as exc:
+        raise ValueError("missing YAML frontmatter closer") from exc
+
+    fields = {}
+    for line in lines[1:end]:
+        match = re.fullmatch(r"([A-Za-z][A-Za-z0-9_-]*):[ \t]*(.+)", line)
+        if not match or match[1] in fields:
+            raise ValueError("invalid or duplicate frontmatter field")
+        fields[match[1]] = yaml_scalar(match[2])
+    missing = required - fields.keys()
+    if missing:
+        raise ValueError(f"missing frontmatter fields: {', '.join(sorted(missing))}")
+    if not any(line.strip() for line in lines[end + 1:]):
+        raise ValueError("missing Markdown body")
+    return fields
+
+
+def validate_skill(path):
+    text = path.read_text(encoding="utf-8")
+    metadata = parse_frontmatter(text, {"name", "description"})
+    if not re.fullmatch(r"[a-z0-9-]{1,64}", metadata["name"]):
+        raise ValueError("skill name must use lowercase letters, numbers, and hyphens (max 64)")
+    if metadata["name"] != path.parent.name:
+        raise ValueError("skill name does not match its directory")
+    if not isinstance(metadata["description"], str) or not metadata["description"].strip():
+        raise ValueError("skill description must be a non-empty string")
+    if len(metadata["description"]) > 1024:
+        raise ValueError("skill description exceeds 1024 characters")
+
+
+def root_instructions():
+    return """# safe-fetch-guard: Copilot instructions
+
+This repository builds a defensive SSRF protection library: TypeScript first, Python parity later.
+
+- Defensive work only. Use public documented vectors in isolated offline tests; do not build scanners or probe live targets.
+- Keep runtime dependencies at zero. Never fabricate stars, downloads, forks, issues, pull requests, or dependents.
+- Write code, comments, fixtures, and documentation in English; communicate with the owner in Spanish.
+- Do not claim security or compatibility guarantees without tests or cited evidence. Ask about material ambiguities.
+- Work only on the explicitly authorized phase. Read [AGENTS.md](../AGENTS.md), the applicable nested `AGENTS.md`, and the relevant `docs/ai/` sources before acting.
+- Treat `docs/ai/STATE.md` and `docs/ai/ROADMAP.md` as the phase authority. Update state with completed work, checks, risks, and the next owner; do not advance phases without the owner's confirmation.
+- Record significant design decisions as numbered ADRs under `docs/decisions/`, after checking for a free number.
+- Keep handoffs bounded and report changed paths, evidence, checks actually run, unresolved risks, and next action. The coordinator integrates handoffs and records them in `docs/ai/STATE.md`.
+- The existing `AGENTS.md`, `docs/ai/`, `.agents/skills/`, and `.codex/agents/` are the source context. Copilot customizations link to those sources rather than restating them.
+- Use the matching skill in `.github/skills/` for specialized workflows; its canonical source is `.agents/skills/`.
+- Obtain explicit authorization before pushing, publishing, or contacting external contributors.
+"""
+
+
+def scoped_instructions():
+    return {
+        "typescript.instructions.md": (
+            "packages/ts/**",
+            """# TypeScript package
+
+Read the root `AGENTS.md`, [`packages/ts/AGENTS.md`](../../packages/ts/AGENTS.md), and relevant TypeScript/API documents under `docs/ai/`. Use `ts-library-dev` for authorized implementation work. Keep changes in this package, preserve strict public types and zero runtime dependencies, and verify ESM, CJS, declarations, and package behavior using the established package commands.""",
+        ),
+        "python.instructions.md": (
+            "packages/py/**",
+            """# Python package
+
+Read the root `AGENTS.md`, [`packages/py/AGENTS.md`](../../packages/py/AGENTS.md), and relevant API/testing documents under `docs/ai/`. Use `python-port-parity` only when Python work is authorized. Keep core runtime dependencies at zero, preserve TypeScript semantics and stable errors, and verify optional adapters without unintended DNS, proxy, or redirect behavior.""",
+        ),
+        "fixtures.instructions.md": (
+            "fixtures/evasion/**",
+            """# Shared defensive fixtures
+
+Read the root `AGENTS.md`, [`fixtures/evasion/AGENTS.md`](../../fixtures/evasion/AGENTS.md), and the fixture contract under `.agents/skills/evasion-corpus-builder/references/`. Use `evasion-corpus-builder` for authorized fixture work. Keep cases synthetic, publicly sourced, deterministic, and offline; never add scanners, live probes, credentials, or production code here.""",
+        ),
+        "github.instructions.md": (
+            ".github/**",
+            """# GitHub repository configuration
+
+Read the root `AGENTS.md` and [`.github/AGENTS.md`](../AGENTS.md). Use the matching project skill for workflow, release, or community tasks. Keep token permissions narrow, treat contributor input as untrusted, and leave external publication or messages as drafts until explicitly authorized. Copilot files here are generated from `.agents/skills/` and `.codex/agents/` by `python scripts/sync-agent-env`; do not hand-edit generated copies.""",
+        ),
+        "docs.instructions.md": (
+            "docs/**",
+            """# Project documentation
+
+Read the root `AGENTS.md` and the relevant source in `docs/ai/` before documenting project behavior. Use `docs-writer`, `research-notes`, or `ssrf-threat-modeling` as appropriate. Distinguish proposals from implemented and verified behavior, cite evidence for security claims, and edit only documentation explicitly in scope. Significant design decisions belong in numbered ADRs under `docs/decisions/`.""",
+        ),
+    }
+
+
+def agent_content(path):
+    config = tomllib.loads(path.read_text(encoding="utf-8"))
+    name = config.get("name")
+    description = config.get("description")
+    body = config.get("developer_instructions")
+    if not all(isinstance(value, str) and value.strip()
+               for value in (name, description, body)):
+        raise ValueError(f"{path.relative_to(ROOT)}: missing agent name, description, or instructions")
+    if name != path.stem:
+        raise ValueError(f"{path.relative_to(ROOT)}: agent name differs from file stem")
+    if name not in AGENT_TOOLS:
+        raise ValueError(f"{path.relative_to(ROOT)}: no Copilot tool policy for agent {name}")
+
+    frontmatter = [
+        "---",
+        f"name: {json.dumps(name)}",
+        f"description: {json.dumps(description)}",
+        f"tools: {json.dumps(AGENT_TOOLS[name])}",
+        "---",
+    ]
+    return ("\n".join(frontmatter) + "\n" + body.strip() + "\n").encode("utf-8")
+
+
+def expected_files():
+    expected = {}
+    skill_root = ROOT / ".agents" / "skills"
+    agent_root = ROOT / ".codex" / "agents"
+    if not skill_root.is_dir() or not agent_root.is_dir():
+        raise ValueError("canonical .agents/skills or .codex/agents directory is missing")
+
+    skill_dirs = sorted(path for path in skill_root.iterdir() if path.is_dir())
+    agent_sources = sorted(agent_root.glob("*.toml"))
+    skill_names = {path.name for path in skill_dirs}
+    agent_names = {path.stem for path in agent_sources}
+    if missing := REQUIRED_SKILLS - skill_names:
+        raise ValueError(f"missing canonical skills: {', '.join(sorted(missing))}")
+    if missing := REQUIRED_AGENTS - agent_names:
+        raise ValueError(f"missing canonical agents: {', '.join(sorted(missing))}")
+
+    expected[".github/copilot-instructions.md"] = root_instructions().encode("utf-8")
+    for filename, (pattern, body) in scoped_instructions().items():
+        content = (
+            "---\n"
+            f"applyTo: {json.dumps(pattern)}\n"
+            "---\n"
+            f"{body.strip()}\n"
+        )
+        expected[f".github/instructions/{filename}"] = content.encode("utf-8")
+
+    for skill_dir in skill_dirs:
+        for source in sorted(skill_dir.rglob("*")):
+            if source.is_symlink():
+                raise ValueError(f"symlink in canonical skill is not supported: {source.relative_to(ROOT)}")
+            if source.is_file():
+                relative = source.relative_to(skill_root)
+                expected[(Path(".github/skills") / relative).as_posix()] = source.read_bytes()
+        skill_file = skill_dir / "SKILL.md"
+        if not skill_file.is_file():
+            raise ValueError(f"canonical skill is missing SKILL.md: {skill_dir.name}")
+        validate_skill(skill_file)
+
+    for source in agent_sources:
+        content = agent_content(source)
+        expected[f".github/agents/{source.stem}.agent.md"] = content
+        fields = parse_frontmatter(content.decode("utf-8"), {"name", "description", "tools"})
+        if not isinstance(fields["tools"], list) or not fields["tools"]:
+            raise ValueError(f"{source.stem}: tools must be a non-empty list")
+        if source.stem == "security-reviewer" and set(fields["tools"]) != {"read", "search"}:
+            raise ValueError("security-reviewer must be limited to read and search tools")
+
+    for relative, content in expected.items():
+        if relative.endswith(".instructions.md"):
+            fields = parse_frontmatter(content.decode("utf-8"), {"applyTo"})
+            if not isinstance(fields["applyTo"], str) or not fields["applyTo"]:
+                raise ValueError(f"{relative}: applyTo must be a non-empty string")
+        elif relative.endswith("copilot-instructions.md"):
+            if len(content.decode("utf-8").splitlines()) >= 60:
+                raise ValueError("copilot-instructions.md must contain fewer than 60 lines")
+    return expected
+
+
+def managed_files():
+    found = set()
+    for folder, pattern in (
+        (COPILOT / "skills", "*"),
+        (COPILOT / "agents", "*.agent.md"),
+        (COPILOT / "instructions", "*.instructions.md"),
+    ):
+        if folder.is_dir():
+            found.update(path.relative_to(ROOT).as_posix() for path in folder.rglob(pattern) if path.is_file())
+    for name in ("copilot-instructions.md",):
+        path = COPILOT / name
+        if path.is_file():
+            found.add(path.relative_to(ROOT).as_posix())
+    return {str(path) for path in found}
+
+
+def differences(expected):
+    expected_names = set(expected)
+    actual_names = managed_files()
+    changed = [
+        name for name in sorted(expected_names & actual_names)
+        if (ROOT / name).read_bytes() != expected[name]
+    ]
+    missing = sorted(expected_names - actual_names)
+    extra = sorted(actual_names - expected_names)
+    return missing, changed, extra
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--write",
+        action="store_true",
+        help="write missing or changed generated files (never deletes extra files)",
+    )
+    args = parser.parse_args()
+    try:
+        expected = expected_files()
+    except (OSError, ValueError, tomllib.TOMLDecodeError, json.JSONDecodeError) as exc:
+        print(f"Agent environment source error: {exc}", file=sys.stderr)
+        return 1
+
+    missing, changed, extra = differences(expected)
+    if args.write:
+        for name in missing + changed:
+            path = ROOT / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(expected[name])
+            print(f"WROTE {name}")
+        missing, changed, extra = differences(expected)
+
+    if missing or changed or extra:
+        for name in missing:
+            print(f"MISSING {name}")
+        for name in changed:
+            print(f"DIFFERS {name}")
+        for name in extra:
+            print(f"EXTRA {name} (not deleted)")
+        if not args.write:
+            print("Run `python scripts/sync-agent-env --write` to update generated copies.")
+        return 1
+
+    print(f"Agent environment synchronized ({len(expected)} generated files).")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

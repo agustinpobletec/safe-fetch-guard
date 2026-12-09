@@ -3,6 +3,7 @@
 
 import json
 import re
+import subprocess
 import sys
 import tomllib
 from pathlib import Path
@@ -84,6 +85,18 @@ def main():
             check(path)
         except (OSError, ValueError) as exc:
             errors.append(f"{path.relative_to(ROOT)}: {exc}")
+    copilot = subprocess.run(
+        [sys.executable, str(ROOT / "scripts/sync-agent-env")],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if copilot.returncode:
+        detail = (copilot.stdout + copilot.stderr).strip()
+        errors.append(f"Copilot environment validation failed:\n{detail}")
+    elif copilot.stdout.strip():
+        print(copilot.stdout.strip())
     if errors:
         sys.exit("\n".join(errors))
     print(f"Context checks passed for {len(paths)} files.")
