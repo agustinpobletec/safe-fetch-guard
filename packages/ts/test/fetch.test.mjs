@@ -62,7 +62,7 @@ test('mixed DNS defaults to reject; filter retries approved peers only', async (
 test('downgrade before second lookup; same-origin redirects consume budget', async () => {
   for (const [location,code,n] of [['http://other.example/','REDIRECT',1],['/again','REDIRECT_LIMIT',4]]) {
     const h = harness(undefined,async () => ({location}))
-    await assert.rejects(h.fetch({headers:undefined}),{code})
+    await assert.rejects(h.fetch({maxRedirects:3}),{code})
     assert.equal(h.names.length,n)
   }
 })
