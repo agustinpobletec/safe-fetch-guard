@@ -80,9 +80,9 @@ function responseHeaders(message: http.IncomingMessage, coding: string): Headers
     .map(value => value.trim().toLowerCase())
     .filter(Boolean);
   const excluded = new Set([...HOP_BY_HOP_HEADERS, ...connectionFields]);
+  excluded.add('content-length');
   if (coding !== 'identity') {
     excluded.add('content-encoding');
-    excluded.add('content-length');
   }
 
   const headers = new Headers();

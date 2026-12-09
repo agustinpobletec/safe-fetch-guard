@@ -5,6 +5,7 @@ Reserve the next available four-digit sequence on the current branch and use NNN
 Each record names its status, date, owner, decision, alternatives considered, security and compatibility consequences, and verification plan. Link superseding records in both directions. Keep accepted records as historical evidence.
 
 - [0001 Own the complete outbound request](0001-v1-request-boundary.md) (accepted as amended)
-
 - [0002 Network policy and limits](0002-network-policy-and-limits.md) (accepted)
 - [0003 Caller headers and Phase 2 option limits](0003-phase-two-request-options.md) (accepted)
+- [0004 Keep Copilot customizations derived from Codex sources](0004-agent-environment-sync.md) (accepted)
+- [0005 Strip upstream Content-Length from returned responses](0005-response-content-length.md) (accepted)

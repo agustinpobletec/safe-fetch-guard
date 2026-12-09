@@ -1,0 +1,67 @@
+#!/usr/bin/env python3
+"""Regenerate the local-only TLS certificate and key used by TypeScript tests."""
+
+import argparse
+import os
+import shutil
+import subprocess
+import tempfile
+from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parents[1]
+CERT_DIR = ROOT / "packages" / "ts" / "test" / "certs"
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--openssl",
+        help="OpenSSL executable path (defaults to openssl found on PATH)",
+    )
+    args = parser.parse_args()
+    openssl = args.openssl or shutil.which("openssl")
+    if not openssl:
+        parser.error("OpenSSL was not found; pass its executable path with --openssl")
+
+    CERT_DIR.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(
+        dir=CERT_DIR, prefix=".safe-fetch-guard-test-cert-"
+    ) as temp:
+        temp_dir = Path(temp)
+        certificate = temp_dir / "loopback.crt"
+        private_key = temp_dir / "loopback.key.pem"
+        subprocess.run(
+            [
+                openssl,
+                "req",
+                "-x509",
+                "-newkey",
+                "rsa:2048",
+                "-nodes",
+                "-days",
+                "36500",
+                "-subj",
+                "/CN=fixture.example",
+                "-addext",
+                "subjectAltName=DNS:fixture.example,IP:127.0.0.1",
+                "-addext",
+                "basicConstraints=critical,CA:TRUE",
+                "-addext",
+                "keyUsage=critical,digitalSignature,keyEncipherment,keyCertSign",
+                "-addext",
+                "extendedKeyUsage=serverAuth",
+                "-keyout",
+                os.fspath(private_key),
+                "-out",
+                os.fspath(certificate),
+            ],
+            check=True,
+        )
+        os.replace(certificate, CERT_DIR / "loopback.crt")
+        os.replace(private_key, CERT_DIR / "loopback.key.pem")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

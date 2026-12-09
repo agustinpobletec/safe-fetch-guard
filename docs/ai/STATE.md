@@ -60,3 +60,10 @@ Owner approved ADR 0003 and Phase 2 implementation. Begin with red tests for fix
 - Owner authorized Phase 3. Created `phase-3-tests` from `phase-2-core` at `c14f1d2`; the worktree was clean before branching. No push or merge.
 - Baseline on Node 26.14.0 / npm 11.21.3: `npm run lint` passed, `npm run build` passed, `npm test` passed 60/60, and `python scripts/check-context` passed for 36 files. The baseline test command does not yet enforce or report coverage.
 - The Phase 2 review's low identity `Content-Length` observation remains open for the authorized Phase 3 response-header decision. Node 22/24 have not been available for local verification.
+
+## Phase 3 debt closure (2026-12-08)
+
+- Test certificate audit: the committed pair originally covered 2020-01-01 through 2040-01-01 UTC, leaving 4,770 days. TLS verification uses the real system clock, but tests do not assert a specific date. Added `packages/ts/test/certs/README.md` and the dependency-free `scripts/generate-test-certificate`; regenerated the pair for a 100-year validity interval (through 2126-11-15 UTC) with SANs for `fixture.example` and `127.0.0.1`. The README marks the unencrypted PEM key test-only and warns that generic secret scanners can flag it. A correct system clock remains inherently required by real certificate validation.
+- Resolved the low `Content-Length` review finding via accepted ADR 0005: always strip the upstream length, including identity responses. Added an assertion that first failed against the Phase 2 behavior, then passed after the transport fix. The focused transport suite passed 9/9.
+- Connected `scripts/check-all` to context validation, package lint, build and test. `python scripts/check-all` passed end-to-end on Windows; `npm test` passed 60/60. No runtime dependencies added.
+- Next: implement the language-neutral corpus runner and expand public documented evasion cases, then add deterministic IP parser properties and transport-control regression/mutation evidence.

@@ -1,25 +1,32 @@
 #!/usr/bin/env python3
-"""Run repository checks. Phase 2 replaces the empty package command slots."""
+"""Run repository context validation and TypeScript package checks."""
 
+import os
 import subprocess
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+def npm_script(name):
+    if os.name == "nt":
+        return [os.environ.get("COMSPEC", "cmd.exe"), "/d", "/c", f"npm.cmd run {name}"]
+    return ["npm", "run", name]
+
+
 # Each entry takes a command argument list and a working directory relative to ROOT.
 CHECKS = {
     "context": ([sys.executable, str(ROOT / "scripts/check-context")], "."),
-    "lint": (None, "packages/ts"),
-    "test": (None, "packages/ts"),
-    "build": (None, "packages/ts"),
+    "lint": (npm_script("lint"), "packages/ts"),
+    "build": (npm_script("build"), "packages/ts"),
+    "test": (npm_script("test"), "packages/ts"),
 }
 
 
 def main():
     for name, (command, directory) in CHECKS.items():
-        if command is None:
-            print(f"SKIP {name}: TBD in Phase 2.")
-            continue
+        print(f"RUN {name}", flush=True)
         result = subprocess.run(command, cwd=ROOT / directory)
         if result.returncode:
             sys.exit(result.returncode)

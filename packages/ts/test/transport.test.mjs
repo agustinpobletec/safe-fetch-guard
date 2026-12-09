@@ -72,9 +72,9 @@ for (const [coding, encode] of Object.entries({ identity: b => b, gzip: gzipSync
       const { response } = await requestPeer(url, peer, "GET", 512, signal());
       assert.equal((await response.text()).length, 512);
       assert.equal(response.headers.has("x-test"), false);
+      assert.equal(response.headers.has("content-length"), false);
       if (coding !== "identity") {
         assert.equal(response.headers.has("content-encoding"), false);
-        assert.equal(response.headers.has("content-length"), false);
       }
       await assert.rejects(requestPeer(url, peer, "GET", 511, signal()), {code:"RESPONSE_LIMIT"});
     } finally { await stop(server); }
