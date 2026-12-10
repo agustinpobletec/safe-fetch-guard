@@ -224,6 +224,24 @@ test('overridden signal members cannot leak errors or break cancellation', async
   }
 })
 
+test('cancellation survives a runtime whose AbortSignal.any reads caller members', async t => {
+  // Node 22 reads the public aborted and reason members of each source.
+  const any = AbortSignal.any
+  AbortSignal.any = signals => {
+    for (const signal of signals) if (signal.aborted) return AbortSignal.abort(signal.reason)
+    return any.call(AbortSignal, signals)
+  }
+  t.after(() => { AbortSignal.any = any })
+  for (const get of [() => { throw new Error('SECRET') }, () => true]) {
+    const controller = new AbortController()
+    Object.defineProperty(controller.signal, 'aborted', {get})
+    assert.equal((await harness().fetch({signal: controller.signal})).status, 200)
+    const pending = harness(undefined, () => new Promise(() => {})).fetch({signal: controller.signal, timeoutMs: 2000})
+    controller.abort()
+    await assert.rejects(pending, {code: 'ABORTED'})
+  }
+})
+
 test('a signal that turns hostile after validation cannot leak its error', async () => {
   // Turn hostile after each successive property read, covering validation and registration.
   for (let allowed = 0; allowed <= 8; allowed++) {

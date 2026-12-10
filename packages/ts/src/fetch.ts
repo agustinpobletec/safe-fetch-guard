@@ -14,6 +14,8 @@ interface Dependencies {
   request: typeof requestPeer
 }
 
+const ABORT_POLL_MS = 25
+
 // The injected transport boundary is internal. Only safeFetch is in the package exports.
 export async function runFetch(input: string, options: SafeFetchOptions, deps: Dependencies): Promise<Response> {
   const start = performance.now()
@@ -26,6 +28,7 @@ export async function runFetch(input: string, options: SafeFetchOptions, deps: D
   const cancel = () => controller.abort(new SafeFetchError('ABORTED'))
   const caller = config.signal
   let observed: AbortSignal | undefined
+  let poll: NodeJS.Timeout | undefined
   // A signal that stops being readable counts as aborted rather than leaking its error.
   const callerAborted = (signal: AbortSignal): boolean => {
     try { return isAborted(signal) } catch { return true }
@@ -74,9 +77,13 @@ export async function runFetch(input: string, options: SafeFetchOptions, deps: D
   }
   try {
     if (caller) {
-      // A derived signal is private, so no caller listener or member can intercept it.
-      observed = AbortSignal.any([caller])
-      observed.addEventListener('abort',cancel,{once:true})
+      // No caller listener can intercept a derived signal. Node 22 still reads the caller's
+      // public members to derive it, so the platform state is also polled as a backstop.
+      try {
+        observed = AbortSignal.any([caller])
+        observed.addEventListener('abort',cancel,{once:true})
+      } catch { observed = undefined }
+      poll = setInterval(() => { if (callerAborted(caller)) cancel() }, ABORT_POLL_MS)
       if (callerAborted(caller)) cancel()
     }
     return await Promise.race([execute(),cancelled])
@@ -86,6 +93,7 @@ export async function runFetch(input: string, options: SafeFetchOptions, deps: D
     throw error instanceof SafeFetchError ? error : new SafeFetchError('CONNECTION')
   } finally {
     clearTimeout(timer)
+    clearInterval(poll)
     observed?.removeEventListener('abort',cancel)
   }
 }
