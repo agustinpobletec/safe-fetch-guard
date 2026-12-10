@@ -1,0 +1,143 @@
+#!/usr/bin/env python3
+"""Write a CycloneDX SBOM that describes a built wheel and sdist.
+
+Identity and dependencies come from the metadata inside the artifacts, not from
+the source tree. The output is deterministic: no timestamp or serial number.
+"""
+
+import argparse
+import email.parser
+import hashlib
+import json
+from pathlib import Path
+import re
+import sys
+import tarfile
+from urllib.parse import quote
+import zipfile
+
+
+def only(items: list, label: str):
+    if len(items) != 1:
+        raise ValueError(f"Expected exactly one {label}, found {len(items)}")
+    return items[0]
+
+
+def wheel_metadata(wheel: Path):
+    with zipfile.ZipFile(wheel) as archive:
+        name = only([n for n in archive.namelist()
+                     if re.fullmatch(r"[^/]+\.dist-info/METADATA", n)], "wheel METADATA")
+        return email.parser.BytesParser().parsebytes(archive.read(name))
+
+
+def sdist_metadata(sdist: Path):
+    with tarfile.open(sdist) as archive:
+        member = only([m for m in archive.getmembers()
+                       if re.fullmatch(r"[^/]+/PKG-INFO", m.name)], "sdist PKG-INFO")
+        stream = archive.extractfile(member)
+        if stream is None:
+            raise ValueError("sdist PKG-INFO is not a file")
+        return email.parser.BytesParser().parsebytes(stream.read())
+
+
+def normalized(name: str) -> str:
+    return re.sub(r"[-_.]+", "-", name).lower()
+
+
+def purl(name: str, version: str | None = None, filename: str | None = None) -> str:
+    result = f"pkg:pypi/{normalized(name)}"
+    if version:
+        result += f"@{quote(version, safe='')}"
+    if filename:
+        result += f"?file_name={quote(filename, safe='')}"
+    return result
+
+
+def requirements(metadata) -> list[dict]:
+    """Return one component per declared requirement.
+
+    Only requirements gated behind an extra are optional. Any other entry is a
+    runtime dependency, which this project does not allow.
+    """
+    components = []
+    for line in metadata.get_all("Requires-Dist", []):
+        match = re.fullmatch(
+            r"\s*([A-Za-z0-9_.-]+)\s*([^;]*?)\s*;\s*extra\s*==\s*[\"']([A-Za-z0-9_.-]+)[\"']\s*", line)
+        if not match:
+            raise ValueError(f"Unexpected runtime requirement: {line}")
+        name, constraint, extra = match.groups()
+        components.append({
+            "type": "library",
+            "bom-ref": purl(name),
+            "name": normalized(name),
+            "scope": "optional",
+            "purl": purl(name),
+            "properties": [
+                {"name": "python:extra", "value": extra},
+                {"name": "python:version-constraint", "value": constraint.strip("() ")},
+            ],
+        })
+    return sorted(components, key=lambda item: item["name"])
+
+
+def build(directory: Path) -> dict:
+    wheel = only(sorted(directory.glob("*.whl")), "wheel")
+    sdist = only(sorted(directory.glob("*.tar.gz")), "sdist")
+    metadata = wheel_metadata(wheel)
+    source = sdist_metadata(sdist)
+    for field in ("Name", "Version"):
+        if metadata[field] != source[field] or not metadata[field]:
+            raise ValueError(f"Wheel and sdist disagree on {field}")
+    if sorted(metadata.get_all("Requires-Dist", [])) != sorted(source.get_all("Requires-Dist", [])):
+        raise ValueError("Wheel and sdist declare different requirements")
+    name, version = metadata["Name"], metadata["Version"]
+    license_id = metadata["License-Expression"]
+    if not license_id:
+        raise ValueError("License expression missing from artifact metadata")
+    root = purl(name, version)
+    optional = requirements(metadata)
+    return {
+        "bomFormat": "CycloneDX",
+        "specVersion": "1.5",
+        "version": 1,
+        "metadata": {
+            "component": {
+                "type": "library",
+                "bom-ref": root,
+                "name": normalized(name),
+                "version": version,
+                "purl": root,
+                "licenses": [{"expression": license_id}],
+                "components": [
+                    {
+                        "type": "file",
+                        "bom-ref": purl(name, version, path.name),
+                        "name": path.name,
+                        "hashes": [{"alg": "SHA-256",
+                                    "content": hashlib.sha256(path.read_bytes()).hexdigest()}],
+                    }
+                    for path in (wheel, sdist)
+                ],
+            },
+        },
+        "components": optional,
+        "dependencies": [
+            {"ref": root, "dependsOn": [item["bom-ref"] for item in optional]},
+            *({"ref": item["bom-ref"], "dependsOn": []} for item in optional),
+        ],
+    }
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("dist", type=Path, help="directory holding one wheel and one sdist")
+    parser.add_argument("output", type=Path, help="CycloneDX JSON file to write")
+    args = parser.parse_args(argv)
+    document = build(args.dist)
+    args.output.write_text(json.dumps(document, indent=2) + "\n", encoding="utf-8", newline="\n")
+    print(f"Wrote {args.output.name} for {document['metadata']['component']['purl']}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

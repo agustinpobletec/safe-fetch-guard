@@ -86,6 +86,7 @@ jobs:
             npm sbom --omit=dev --package-lock-only --sbom-format=cyclonedx
           ) > "$RUNNER_TEMP/sbom.raw.json"
           SBOM_RAW_PATH="$RUNNER_TEMP/sbom.raw.json" \
+            ARCHIVE_PATH="$RUNNER_TEMP/release-assets/$archive_name" \
             SBOM_PATH="$RUNNER_TEMP/release-assets/$sbom_name" \
             node <<'NODE'
           const fs = require('node:fs');
@@ -104,6 +105,9 @@ jobs:
             throw new Error('CycloneDX SBOM identity or runtime dependency list is invalid.');
           }
           component.name = manifest.name;
+          const digest = require('node:crypto').createHash('sha256')
+            .update(fs.readFileSync(process.env.ARCHIVE_PATH)).digest('hex');
+          component.hashes = [{ alg: 'SHA-256', content: digest }];
           fs.writeFileSync(process.env.SBOM_PATH, `${JSON.stringify(sbom, null, 2)}\n`);
           NODE
           cd "$RUNNER_TEMP/release-assets"
@@ -203,6 +207,12 @@ jobs:
               !Array.isArray(sbom.components) ||
               sbom.components.length !== 0) {
             throw new Error('CycloneDX SBOM identity or runtime dependency list is invalid.');
+          }
+          const digest = require('node:crypto').createHash('sha256')
+            .update(fs.readFileSync(`release-assets/${archiveName}`)).digest('hex');
+          const recorded = (component.hashes || []).find((hash) => hash.alg === 'SHA-256');
+          if (!recorded || recorded.content !== digest) {
+            throw new Error('SBOM digest does not match the npm tarball.');
           }
 
           const checksumLines = fs.readFileSync('release-assets/SHA256SUMS.txt', 'utf8')

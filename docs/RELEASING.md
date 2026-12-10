@@ -49,7 +49,7 @@ This is a prepared procedure. Nothing has been published to PyPI, the workflow h
 
 1. Set the version in `packages/py/pyproject.toml`, merge the reviewed change to `main`, and confirm CI is green.
 2. Push the tag `py-vX.Y.Z` for that `main` commit.
-3. Open **Actions** → **Prepare and publish Python release** → **Run workflow** and select the tag. With any confirmation text other than `PUBLISH py-vX.Y.Z`, the run only builds, verifies and stores the wheel, sdist and checksums.
+3. Open **Actions** → **Prepare and publish Python release** → **Run workflow** and select the tag. With any confirmation text other than `PUBLISH py-vX.Y.Z`, the run only builds, verifies and stores the wheel, sdist, CycloneDX SBOM and checksums.
 4. To publish, enter `PUBLISH py-vX.Y.Z` and approve the `pypi-release` environment. The publish job rechecks the file set, checksums and tag commit, then uploads with OIDC trusted publishing. No API token is used.
 5. Confirm the PyPI project page and record the run, commit, tag and checksums.
 

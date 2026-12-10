@@ -82,8 +82,10 @@ jobs:
         run: |
           set -euo pipefail
           python scripts/verify-python-pack --outdir "$RUNNER_TEMP/release/dist"
+          version="${GITHUB_REF_NAME#py-v}"
+          python scripts/generate-python-sbom "$RUNNER_TEMP/release/dist" "$RUNNER_TEMP/release/safe_fetch_guard-$version.cdx.json"
           cd "$RUNNER_TEMP/release"
-          sha256sum dist/* > SHA256SUMS.txt
+          sha256sum dist/* ./*.cdx.json > SHA256SUMS.txt
       # actions/upload-artifact v7.0.2; tag ref resolves directly to a commit.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
@@ -123,15 +125,16 @@ jobs:
           version="${GITHUB_REF_NAME#py-v}"
           expected="$(printf '%s\n' \
             "SHA256SUMS.txt" \
+            "safe_fetch_guard-$version.cdx.json" \
             "dist/safe_fetch_guard-$version-py3-none-any.whl" \
             "dist/safe_fetch_guard-$version.tar.gz" | LC_ALL=C sort)"
           actual="$(cd "$RUNNER_TEMP/release" && find . ! -type d -printf '%P\n' | LC_ALL=C sort)"
           if [[ "$actual" != "$expected" ]]; then
-            echo "::error::Release artifact file set is not the expected wheel, sdist and checksum file."
+            echo "::error::Release artifact file set is not the expected wheel, sdist, SBOM and checksum file."
             exit 1
           fi
-          if [[ "$(wc -l < "$RUNNER_TEMP/release/SHA256SUMS.txt")" -ne 2 ]]; then
-            echo "::error::The checksum file must cover exactly the two distributions."
+          if [[ "$(wc -l < "$RUNNER_TEMP/release/SHA256SUMS.txt")" -ne 3 ]]; then
+            echo "::error::The checksum file must cover exactly the two distributions and the SBOM."
             exit 1
           fi
           (cd "$RUNNER_TEMP/release" && sha256sum --check --strict SHA256SUMS.txt)

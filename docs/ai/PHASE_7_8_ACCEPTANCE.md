@@ -19,9 +19,7 @@ Working checklist for the phases after the Python port. It expands the exit crit
 | Registry installation works | Clean install and import from npm and PyPI | Agent, after publication |
 | Announcement and issues are approved | Drafts in `docs/community/` re-checked against the release commit | Owner |
 
-Open gap: the Python workflow stores checksums but produces no SBOM. The package has no required runtime dependencies; decide whether PyPI attestations are enough before the first Python release.
-
-Open gap: the Python release job installs pinned development tools without hash checking.
+Both release workflows produce a CycloneDX SBOM that records the SHA-256 of the published files. Development tools are installed with `--require-hashes`. Remaining gap: pip's isolated build of a source-only dependency fetches its build requirements without hash checking.
 
 ## Phase 8: maintenance
 
