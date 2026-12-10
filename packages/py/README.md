@@ -96,8 +96,10 @@ Built-in address denials always apply.
 Request, URL and option failures raise `SafeFetchError` with a stable `code` and
 a fixed message, with no cause, context or input. A call with missing or extra
 positional arguments raises `TypeError`. Calling an adapter without its client
-library installed raises `ModuleNotFoundError`, whose traceback can still hold
-the URL.
+library installed raises `ModuleNotFoundError`. The package's frames in either
+traceback do not hold the URL or options. This does not extend to an exception
+outside the `Exception` hierarchy, such as `KeyboardInterrupt`, raised during a
+fetch: its traceback can hold them.
 
 | Code | Meaning |
 | --- | --- |

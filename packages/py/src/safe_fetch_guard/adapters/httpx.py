@@ -20,7 +20,12 @@ def safe_fetch_httpx(url: str, **options: object) -> httpx.Response:
     The caller-installed httpx package only builds the response object. It
     cannot add proxies, cookies, automatic redirects, retries or headers.
     """
-    import httpx
+    try:
+        import httpx
+    except BaseException:
+        # This frame stays on the traceback, so it must not hold the caller's input.
+        url, options = "", {}
+        raise
 
     config = snapshot_options(options)
     try:

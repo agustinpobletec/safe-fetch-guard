@@ -1,9 +1,13 @@
 """Public errors keep only their code: no raw cause, context or internal frames."""
 
+import importlib
+import importlib.abc
 import pickle
+import sys
 import threading
 import traceback
 import unittest
+from unittest.mock import patch
 
 from http_fixture import loopback
 from safe_fetch_guard import SafeFetchError, safe_fetch, validate_url
@@ -19,6 +23,43 @@ INTERNAL = ("_transport.py", "_resolver.py", "_url.py", "_options.py", "_ip.py")
 
 def lookup(name: str) -> list[tuple[str, int]]:
     return [("8.8.8.8", 4)]
+
+
+ADAPTERS = (("requests", safe_fetch_requests), ("httpx", safe_fetch_httpx))
+# The input is in the URL and in an option, so keeping either one is visible.
+SECRET_URL = "https://user:SECRET@example.com/"
+SECRET_OPTIONS = {"policy": {"denylist": {"hosts": ["SECRET.example"]}}}
+
+
+def package_frames(error: BaseException) -> list[tuple[str, str]]:
+    """Name and locals of each package frame, following causes and contexts."""
+    frames: list[tuple[str, str]] = []
+    seen: set[int] = set()
+    pending: list[BaseException | None] = [error]
+    while pending:
+        current = pending.pop()
+        if current is None or id(current) in seen:
+            continue
+        seen.add(id(current))
+        for frame, _ in traceback.walk_tb(current.__traceback__):
+            if frame.f_globals.get("__name__", "").split(".")[0] == "safe_fetch_guard":
+                frames.append((frame.f_code.co_name, repr(dict(frame.f_locals))))
+        pending += [current.__cause__, current.__context__]
+    return frames
+
+
+class BrokenClient(importlib.abc.MetaPathFinder):
+    """Make one client's import fail with a chained error that is not ImportError."""
+
+    def __init__(self, name: str, failure: BaseException) -> None:
+        self.name, self.failure = name, failure
+
+    def find_spec(self, fullname: str, path: object, target: object = None) -> None:
+        if fullname == self.name:
+            try:
+                raise KeyError("incomplete installation")
+            except KeyError as cause:
+                raise self.failure from cause
 
 
 class Redaction(unittest.TestCase):
@@ -77,7 +118,7 @@ class Redaction(unittest.TestCase):
             (b"HTTP/1.1 200 OK\r\nContent-Encoding: gzip\r\nContent-Length: 6\r\n\r\nSECRET",
              "RESPONSE_ENCODING"),
         ):
-            with self.subTest(code=code), loopback([wire]) as port:
+            with self.subTest(code=code), loopback([wire], strict=True) as port:
                 def request(target: ValidatedUrl, peer: str, config: object,
                             remaining: Remaining, port: int = port) -> Response | str:
                     local = ValidatedUrl(f"http://fixture.example:{port}/", "http",
@@ -97,16 +138,64 @@ class Redaction(unittest.TestCase):
         self.check("ADDRESS", lambda: safe_fetch_requests("http://127.0.0.1/SECRET"))
         self.check("ADDRESS", lambda: safe_fetch_httpx(long.replace("8.8.8.8", "127.0.0.1")))
 
+    def assert_frames_hold_no_input(self, error: BaseException, entry: str) -> None:
+        frames = package_frames(error)
+        # Guards against passing because no package frame was inspected.
+        self.assertIn(entry, [name for name, _ in frames])
+        self.assertEqual([name for name, held in frames if "SECRET" in held], [])
+
+    # These use try/except because assertRaises clears the frames being inspected.
+    def test_a_missing_client_library_leaves_no_input_in_frames(self) -> None:
+        for name, adapter in ADAPTERS:
+            with self.subTest(client=name), patch.dict(sys.modules, {name: None}):
+                try:
+                    importlib.import_module(name)
+                except ModuleNotFoundError as error:
+                    expected = (ModuleNotFoundError, error.name, str(error))
+                try:
+                    adapter(SECRET_URL, **SECRET_OPTIONS)
+                except ModuleNotFoundError as error:
+                    self.assertEqual((type(error), error.name, str(error)), expected)
+                    self.assert_frames_hold_no_input(error, adapter.__name__)
+                else:
+                    self.fail("no error raised")
+
+    def test_a_client_failing_to_import_leaves_no_input_in_frames(self) -> None:
+        class Interrupt(BaseException):
+            pass
+
+        for name, adapter in ADAPTERS:
+            for failure in (RuntimeError("broken client"), Interrupt()):
+                finder = BrokenClient(name, failure)
+                with (self.subTest(client=name, failure=type(failure).__name__),
+                      patch.dict(sys.modules), patch.object(sys, "meta_path", [finder, *sys.meta_path])):
+                    sys.modules.pop(name, None)
+                    try:
+                        adapter(SECRET_URL, **SECRET_OPTIONS)
+                    except type(failure) as error:
+                        self.assertIs(error, failure)
+                        self.assertIsInstance(error.__cause__, KeyError)
+                        self.assert_frames_hold_no_input(error, adapter.__name__)
+                    else:
+                        self.fail("no error raised")
+
     def test_misuse_errors_hold_no_input_either(self) -> None:
-        try:
-            safe_fetch("https://user:SECRET@example.com/", "extra")  # type: ignore[call-arg]
-        except TypeError as error:
-            held = [repr(value) for frame, _ in traceback.walk_tb(error.__traceback__)
-                    if "safe_fetch_guard" in frame.f_code.co_filename
-                    for value in frame.f_locals.values()]
-            self.assertNotIn("SECRET", "".join(held))
-        else:
-            self.fail("no error raised")
+        for entry, parameter in (
+            (safe_fetch, "input"), (safe_fetch_requests, "url"), (safe_fetch_httpx, "url"),
+        ):
+            # Extra positional, repeated first argument and missing first argument.
+            for args, kwargs in (
+                ((SECRET_URL, "extra"), SECRET_OPTIONS),
+                ((SECRET_URL,), {parameter: SECRET_URL}),
+                ((), SECRET_OPTIONS),
+            ):
+                with self.subTest(entry=entry.__name__, args=len(args), kwargs=list(kwargs)):
+                    try:
+                        entry(*args, **kwargs)  # type: ignore[operator]
+                    except TypeError as error:
+                        self.assert_frames_hold_no_input(error, "wrapper")
+                    else:
+                        self.fail("no error raised")
 
 
 if __name__ == "__main__":

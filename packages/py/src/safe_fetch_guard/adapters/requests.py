@@ -20,7 +20,12 @@ def safe_fetch_requests(url: str, **options: object) -> requests.Response:
     The caller-installed requests package only builds the response object. It
     cannot add proxies, cookies, automatic redirects, retries or headers.
     """
-    import requests
+    try:
+        import requests
+    except BaseException:
+        # This frame stays on the traceback, so it must not hold the caller's input.
+        url, options = "", {}
+        raise
 
     config = snapshot_options(options)
     guarded = safe_fetch(url, **options)
