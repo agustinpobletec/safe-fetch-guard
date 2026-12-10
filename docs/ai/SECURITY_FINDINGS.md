@@ -1,100 +1,100 @@
 # Security findings register
 
-Findings from the Phase 6 reviews. Descriptions are in Spanish for the maintainer. Severity is the one assigned by the verifier of each finding. Regression tests are searched by name in `packages/ts/test` and `packages/py/tests`.
+Findings from the Phase 6 reviews. Severity is the one assigned by the verifier of each finding. Regression tests are searched by name in `packages/ts/test` and `packages/py/tests`.
 
-| Source | What it was | Fixes reviewed by |
+| Source | What it was | Next round |
 | --- | --- | --- |
 | R1 | First review: four lenses with a refutation pass (28 findings) | R2 |
 | R2 | Second review of the R1 fixes (7 findings) | R3 |
 | X | Comparison with the parallel `phase-6-integration` branch (7 findings) | R3 |
 | R3 | Third review of `62143bf^..880e8fa` (8 findings) | R4 |
-| R4 | Focused review of the R3 fixes (3 findings) | R5, a last pass limited to the head inspection |
+| R4 | Focused review of the R3 fixes (3 findings) | R5, limited to the head inspection |
 | R5 | Last pass on `e622575` (2 findings) | None: these two fixes have regression tests but no independent review |
 
 ## R1
 
-| ID | Severity | Finding | Fix | Commit | Regression test | Duplicate of | State |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| R1-01 | medium | Python devolvía respuestas 1xx como resultado final | Saltar respuestas informativas; rechazar 101 | 36b3213 | `test_interim_responses_are_skipped` | — | Corregido |
-| R1-02 | medium | La cancelación no se observaba en connect, TLS, envío ni lectura | Sockets no bloqueantes con esperas troceadas | 36b3213 | `test_tls_handshake` | — | Corregido |
-| R1-03 | medium | Cabeceras con CR/LF sueltos, obs-fold o NUL aceptadas | Gramática estricta de cabeceras | 36b3213 | `test_strict_field_lines` | — | Corregido |
-| R1-04 | medium | El adaptador httpx lanzaba excepciones ajenas tras enviar la petición | Solo SafeFetchError | 85959ca | `test_construction_failures_are_stable_errors` | — | Corregido |
-| R1-05 | medium | Espacios finales en valores rechazaban respuestas válidas | Recortar espacio opcional | 36b3213 | `test_optional_whitespace_is_not_part_of_a_value` | — | Corregido |
-| R1-06 | medium | El adaptador requests perdía cabeceras repetidas | Combinarlas | 85959ca | `test_repeated_headers_are_combined` | — | Corregido |
-| R1-07 | low | Estados mayores de 599 devueltos como éxito | Rango 100-599 | 36b3213 | `test_strict_status_line` | — | Corregido |
-| R1-08 | low | Excepciones internas inesperadas escapaban de safe_fetch | Convertirlas en CONNECTION | 1449847 | `test_unexpected_failures_are_wrapped` | — | Corregido |
-| R1-09 | low | TypeScript aceptaba un host numérico con dos puntos finales | Rechazar HOST | c1e2f73 | `rejects hosts that still end in a dot` | — | Corregido |
-| R1-10 | medium | Python rechaza hosts xn-- que TypeScript acepta | Se mantiene el rechazo (ADR 0012) | fbe3c62 | `test_other_scripts_are_rejected` | — | Divergencia aceptada |
-| R1-11 | low | U+0085 rechazado por Python y aceptado por TypeScript | Rechazar en ambos | c1e2f73 | `rejects U+0085 and lone surrogates` | — | Corregido |
-| R1-12 | low | Sustitutos UTF-16 sueltos tratados de forma distinta | Rechazar en ambos | c1e2f73 | `rejects U+0085 and lone surrogates` | — | Corregido |
-| R1-13 | low | Código de error distinto para host o puerto no analizable | INVALID_URL | c44d3c6 | `test_unparseable_hosts_and_ports_precede_name_checks` | — | Corregido |
-| R1-14 | high | safeFetch podía descartar reglas allow/deny del llamante (fail-open) | Copiar la política conservando cada regla | f5a02ac | `safeFetch keeps non-enumerable CIDR rules` | — | Corregido |
-| R1-15 | medium | Un cuerpo comprimido cortado colgaba hasta el plazo | RESPONSE_PROTOCOL inmediato | 7136814 | `is a protocol error, not a timeout` | — | Corregido |
-| R1-16 | medium | Node descartaba en silencio cabeceras a partir de 2000 | Sin tope de recuento | 7136814 | `headers beyond Node's default count cap are not dropped` | — | Corregido |
-| R1-17 | low | Una señal hostil filtraba errores y dejaba el temporizador | Métodos de plataforma; rechazar imitaciones | 2e74380 | `overridden signal members cannot leak errors` | — | Corregido |
-| R1-18 | low | validateUrl dejaba escapar errores de políticas Proxy | INVALID_POLICY | f5a02ac | `revoked proxy` | — | Corregido |
-| R1-19 | low | Línea de estado inválida reportada como CONNECTION | RESPONSE_PROTOCOL | 7136814 | `is a protocol error` | — | Corregido |
-| R1-20 | low | Bytes sobrantes tras un flujo deflate o br aceptados | RESPONSE_ENCODING | 7136814 | `surplus bytes after the stream are rejected` | — | Corregido |
-| R1-21 | high | Python devolvía como éxito respuestas truncadas o mal enmarcadas | Analizador HTTP/1.1 propio | 36b3213 | `test_truncated_or_surplus_bodies` | — | Corregido |
-| R1-22 | medium | httpx lanzaba UnicodeEncodeError con texto del servidor | Solo SafeFetchError | 85959ca | `test_obs_text_headers` | R1-04 | Corregido |
-| R1-23 | medium | Cancelación ignorada con el transporte bloqueado | Sockets no bloqueantes | 36b3213 | `test_response_read` | R1-02 | Corregido |
-| R1-24 | medium | 1xx devuelto como respuesta final | Saltar informativas | 36b3213 | `test_interim_responses_are_skipped` | R1-01 | Corregido |
-| R1-25 | medium | Sintaxis de cabeceras y estado sin validar | Gramática estricta | 36b3213 | `test_strict_field_lines` | R1-03 | Corregido |
-| R1-26 | medium | El decodificador chunked aceptaba entramado inválido | Gramática estricta y límite de trailers | 36b3213 | `test_strict_chunks` | — | Corregido |
-| R1-27 | medium | Códigos y decisiones distintos de TypeScript ante cuerpos malos | Alinear precedencia | 0b4166a | `broken framing outranks a bad coding` | — | Corregido |
-| R1-28 | low | Python rechazaba respuestas válidas y enviaba otro destino | Alinear y no enviar query vacía | 4fdbd17 | `test_empty_query_is_not_sent` | — | Corregido |
+| ID | Severity | Finding | Fix | Commit | Regression test | Duplicate of | State | Fix reviewed by |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| R1-01 | medium | Python returned 1xx responses as the final result | Skip interim responses; refuse 101 | 36b3213 | `test_interim_responses_are_skipped` | — | Fixed | R2 |
+| R1-02 | medium | Cancellation was not observed during connect, TLS, send or reads | Non-blocking sockets with sliced waits | 36b3213 | `test_tls_handshake` | — | Fixed | R2 |
+| R1-03 | medium | Header lines with bare CR or LF, obs-fold or NUL were accepted | Strict header grammar | 36b3213 | `test_strict_field_lines` | — | Fixed | R2 |
+| R1-04 | medium | The httpx adapter raised foreign errors after the request was sent | Only SafeFetchError | 85959ca | `test_construction_failures_are_stable_errors` | — | Fixed | R2 |
+| R1-05 | medium | Trailing whitespace in values rejected valid responses | Trim optional whitespace | 36b3213 | `test_optional_whitespace_is_not_part_of_a_value` | — | Fixed | R2 |
+| R1-06 | medium | The requests adapter dropped repeated headers | Combine them | 85959ca | `test_repeated_headers_are_combined` | — | Fixed | R2 |
+| R1-07 | low | Statuses above 599 were returned as success | Accept 100-599 only | 36b3213 | `test_strict_status_line` | — | Fixed | R2 |
+| R1-08 | low | Unexpected internal exceptions escaped safe_fetch | Report them as CONNECTION | 1449847 | `test_unexpected_failures_are_wrapped` | — | Fixed | R2 |
+| R1-09 | low | TypeScript accepted a numeric host with two trailing dots | Refuse with HOST | c1e2f73 | `rejects hosts that still end in a dot` | — | Fixed | R2 |
+| R1-10 | medium | Python refuses xn-- hosts that TypeScript accepts | Rejection kept (ADR 0012) | fbe3c62 | `test_other_scripts_are_rejected` | — | Accepted divergence | R2, R3 (decision, no fix) |
+| R1-11 | low | U+0085 was refused by Python and accepted by TypeScript | Refuse in both | c1e2f73 | `rejects U+0085 and lone surrogates` | — | Fixed | R2 |
+| R1-12 | low | Lone surrogates were treated differently | Refuse in both | c1e2f73 | `rejects U+0085 and lone surrogates` | — | Fixed | R2 |
+| R1-13 | low | Different error code for an unparseable host or port | INVALID_URL | c44d3c6 | `test_unparseable_hosts_and_ports_precede_name_checks` | — | Fixed | R2 |
+| R1-14 | high | safeFetch could drop caller allow and deny rules (fail-open) | Copy the policy keeping every rule | f5a02ac | `safeFetch keeps non-enumerable CIDR rules` | — | Fixed | R2 |
+| R1-15 | medium | A cut compressed body hung until the deadline | Immediate RESPONSE_PROTOCOL | 7136814 | `is a protocol error, not a timeout` | — | Fixed | R2 |
+| R1-16 | medium | Node silently dropped headers past 2000 | No count cap | 7136814 | `headers beyond Node's default count cap are not dropped` | — | Fixed | R2 |
+| R1-17 | low | A hostile signal leaked errors and left the timer armed | Platform methods; refuse look-alikes | 2e74380 | `overridden signal members cannot leak errors` | — | Fixed | R2 |
+| R1-18 | low | validateUrl let Proxy policy errors escape | INVALID_POLICY | f5a02ac | `revoked proxy` | — | Fixed | R2 |
+| R1-19 | low | An invalid status line was reported as CONNECTION | RESPONSE_PROTOCOL | 7136814 | `is a protocol error` | — | Fixed | R2 |
+| R1-20 | low | Surplus bytes after a deflate or br stream were accepted | RESPONSE_ENCODING | 7136814 | `surplus bytes after the stream are rejected` | — | Fixed | R2 |
+| R1-21 | high | Python returned truncated or mis-framed responses as success | Own HTTP/1.1 parser | 36b3213 | `test_truncated_or_surplus_bodies` | — | Fixed | R2 |
+| R1-22 | medium | httpx raised UnicodeEncodeError carrying server text | Only SafeFetchError | 85959ca | `test_obs_text_headers` | R1-04 | Fixed | R2 |
+| R1-23 | medium | Cancellation was ignored while the transport was blocked | Non-blocking sockets | 36b3213 | `test_response_read` | R1-02 | Fixed | R2 |
+| R1-24 | medium | A 1xx was returned as the final response | Skip interim responses | 36b3213 | `test_interim_responses_are_skipped` | R1-01 | Fixed | R2 |
+| R1-25 | medium | Header and status syntax was not validated | Strict grammar | 36b3213 | `test_strict_field_lines` | R1-03 | Fixed | R2 |
+| R1-26 | medium | The chunked decoder accepted invalid framing | Strict grammar and trailer limit | 36b3213 | `test_strict_chunks` | — | Fixed | R2 |
+| R1-27 | medium | Codes and decisions differed from TypeScript for bad bodies | Align precedence | 0b4166a | `broken framing outranks a bad coding` | — | Fixed | R2 |
+| R1-28 | low | Python refused valid responses and sent a different target | Align; do not send an empty query | 4fdbd17 | `test_empty_query_is_not_sent` | — | Fixed | R2 |
 
 ## R2
 
-| ID | Severity | Finding | Fix | Commit | Regression test | Duplicate of | State |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| R2-01 | medium | HEAD, 204 y 304 con bytes sobrantes aceptados | Rechazar sobrante | 62143bf | `test_surplus_after_a_bodiless_response` | — | Corregido |
-| R2-02 | low | Sobrante no visto en el límite de 16384 bytes | Lectura sin espera | 62143bf | `test_surplus_on_the_read_boundary` | — | Corregido |
-| R2-03 | medium | Extensiones de chunk mal formadas aceptadas | Gramática de Node | 62143bf | `test_chunk_extensions` | — | Corregido |
-| R2-04 | low | Tamaño de chunk >= 2^64 daba RESPONSE_LIMIT | RESPONSE_PROTOCOL | 62143bf | `test_oversized_chunk_size_and_trailer_length` | — | Corregido |
-| R2-05 | low | Content-Length en trailers aceptado | RESPONSE_PROTOCOL | 62143bf | `test_oversized_chunk_size_and_trailer_length` | — | Corregido |
-| R2-06 | low | Línea vacía previa al estado rechazada | Aceptarla como TypeScript | 62143bf | `test_blank_lines_before_a_status_line` | — | Corregido |
-| R2-07 | low | Un abort del llamante se perdía con stopImmediatePropagation | Señal derivada propia | 62143bf | `an earlier listener cannot hide a caller abort` | — | Corregido |
+| ID | Severity | Finding | Fix | Commit | Regression test | Duplicate of | State | Fix reviewed by |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| R2-01 | medium | HEAD, 204 and 304 with surplus bytes were accepted | Refuse surplus | 62143bf | `test_surplus_after_a_bodiless_response` | — | Fixed | R3 |
+| R2-02 | low | Surplus was missed on the 16384-byte boundary | Non-waiting read | 62143bf | `test_surplus_on_the_read_boundary` | — | Fixed | R3 |
+| R2-03 | medium | Malformed chunk extensions were accepted | Node's grammar | 62143bf | `test_chunk_extensions` | — | Fixed | R3 |
+| R2-04 | low | A chunk size of 2^64 or more gave RESPONSE_LIMIT | RESPONSE_PROTOCOL | 62143bf | `test_oversized_chunk_size_and_trailer_length` | — | Fixed | R3 |
+| R2-05 | low | Content-Length in trailers was accepted | RESPONSE_PROTOCOL | 62143bf | `test_oversized_chunk_size_and_trailer_length` | — | Fixed | R3 |
+| R2-06 | low | An empty line before the status line was refused | Accept it like TypeScript | 62143bf | `test_blank_lines_before_a_status_line` | — | Fixed | R3 |
+| R2-07 | low | A caller abort could be lost behind stopImmediatePropagation | Own derived signal | 62143bf | `an earlier listener cannot hide a caller abort` | — | Fixed | R3 |
 
 ## X
 
-| ID | Severity | Finding | Fix | Commit | Regression test | Duplicate of | State |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| X-01 | low | SafeFetchError no se podía serializar ni copiar | __reduce__ | 3dbc8e3 | `test_errors_survive_pickle_and_copy` | — | Corregido |
-| X-02 | low | Las direcciones IPv4 mapeadas dependían del formato de CPython | Serialización propia | 3dbc8e3 | `test_addresses_are_written_without_the_dotted_mapped_form` | — | Corregido (3.13+ simulado) |
-| X-03 | low | Destino de redirección mal formado daba REDIRECT | Validar sintaxis antes de la degradación | 3dbc8e3 | `test_a_malformed_redirect_target_is_reported_before_the_downgrade` | — | Corregido |
-| X-04 | medium | Errores públicos de Python conservaban la excepción original y marcos internos | Relanzar un error nuevo | 791a93a | `test_raw_causes_from_the_exchange_are_dropped` | — | Corregido |
-| X-05 | medium | Python aceptaba respuestas 1xx que TypeScript rechaza | Mismas reglas de reutilización de conexión | 791a93a | `test_interim_responses_follow_the_reference_connection_rules` | — | Corregido |
-| X-06 | low | Hosts acabados en dos puntos daban otro código | HOST | 791a93a | `test_two_trailing_dots_are_a_host_error_before_url_syntax` | — | Corregido |
-| X-07 | low | Dirección rellena de ceros y demasiado larga daba otro código | HOST | 791a93a | `test_a_padded_address_beyond_the_length_limit_is_a_host_error` | — | Corregido |
+| ID | Severity | Finding | Fix | Commit | Regression test | Duplicate of | State | Fix reviewed by |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| X-01 | low | SafeFetchError could not be pickled or copied | Add __reduce__ | 3dbc8e3 | `test_errors_survive_pickle_and_copy` | — | Fixed | R3 |
+| X-02 | low | IPv4-mapped addresses depended on CPython formatting | Own serialization | 3dbc8e3 | `test_addresses_are_written_without_the_dotted_mapped_form` | — | Fixed (3.13+ simulated) | R3 |
+| X-03 | low | A malformed redirect target gave REDIRECT | Check syntax before the downgrade rule | 3dbc8e3 | `test_a_malformed_redirect_target_is_reported_before_the_downgrade` | — | Fixed | R3 |
+| X-04 | medium | Python public errors kept the original exception and internal frames | Raise a fresh error | 791a93a | `test_raw_causes_from_the_exchange_are_dropped` | — | Fixed | R3 |
+| X-05 | medium | Python accepted 1xx responses that TypeScript refuses | Same connection reuse rules | 791a93a | `test_interim_responses_follow_the_reference_connection_rules` | — | Fixed | R3 |
+| X-06 | low | Hosts ending in two dots gave another code | HOST | 791a93a | `test_two_trailing_dots_are_a_host_error_before_url_syntax` | — | Fixed | R3 |
+| X-07 | low | An over-long zero-padded address gave another code | HOST | 791a93a | `test_a_padded_address_beyond_the_length_limit_is_a_host_error` | — | Fixed | R3 |
 
 ## R3
 
-| ID | Severity | Finding | Fix | Commit | Regression test | Duplicate of | State |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| R3-01 | low | TypeScript devolvía el entramado chunked como cuerpo y aceptaba truncados con tabulador o 0xA0 tras chunked | Comparación exacta e inspección de la cabecera cruda | 15fc394 | `a transfer coding the parser does not read as chunked` | — | Corregido |
-| R3-02 | low | Location formado por 0xA0 daba otro código en Python | Mismo recorte que la referencia | 18afa2c | `test_response_whitespace_matches_the_reference` | — | Corregido |
-| R3-03 | low | Reason y una cabecera hop-by-hop diferían por espacios | Mismo recorte que la referencia | 18afa2c | `test_response_whitespace_matches_the_reference` | — | Corregido |
-| R3-04 | low | La URL del llamante seguía accesible en los marcos de la traza | Borrar argumentos antes de relanzar | 18afa2c | `test_public_entry_points` | X-04 | Corregido |
-| R3-05 | medium | Las pruebas de redacción no detectaban la retirada de @redacted | Capturar sin descartar la traza; comprobado por mutación | 18afa2c | `test_public_entry_points` | — | Corregido |
-| R3-06 | low | La puerta de documentación no compilaba algunos bloques Python | Usar el mismo analizador de bloques | ee2447c | — | — | Corregido (comprobado por mutación, sin prueba en la suite) |
-| R3-07 | low | ADR 0012 prometía más de lo que comprobaba la paridad | Comprobar divergencias y rechazos comunes | ee2447c | — | — | Corregido (comprobación en check-parity) |
-| R3-08 | low | STATE.md describía como ausente lo ya importado | Actualizar STATE.md | — | — | — | Corregido |
+| ID | Severity | Finding | Fix | Commit | Regression test | Duplicate of | State | Fix reviewed by |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| R3-01 | low | TypeScript returned chunk framing as body and accepted truncation after chunked plus tab or 0xA0 | Exact comparison and raw head inspection | 15fc394 | `a transfer coding the parser does not read as chunked` | — | Fixed | R4 |
+| R3-02 | low | A Location of only 0xA0 gave another code in Python | Same trimming as the reference | 18afa2c | `test_response_whitespace_matches_the_reference` | — | Fixed | R4 |
+| R3-03 | low | Reason and one hop-by-hop header differed on whitespace | Same trimming as the reference | 18afa2c | `test_response_whitespace_matches_the_reference` | — | Fixed | R4 |
+| R3-04 | low | The caller URL stayed reachable through traceback frames | Delete arguments before raising | 18afa2c | `test_public_entry_points` | X-04 | Fixed | R4 |
+| R3-05 | medium | Redaction tests could not detect removal of @redacted | Keep the traceback; checked by mutation | 18afa2c | `test_public_entry_points` | — | Fixed | Not independently reviewed |
+| R3-06 | low | The documentation gate skipped some Python fences | Use the shared fence parser | ee2447c | — | — | Fixed (checked by mutation, no suite test) | Not independently reviewed |
+| R3-07 | low | ADR 0012 claimed more than parity checked | Check divergences and shared rejections | ee2447c | — | — | Fixed (checked by check-parity) | Not independently reviewed |
+| R3-08 | low | STATE.md described imported work as missing | Update STATE.md | — | — | — | Fixed | Not independently reviewed |
 
 ## R4
 
-| ID | Severity | Finding | Fix | Commit | Regression test | Duplicate of | State |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| R4-01 | high | Una respuesta informativa RTSP o ICE esquivaba la inspección de la cabecera y reabría R3-01 | Rechazar toda línea de estado que no sea HTTP | e622575 | `only HTTP status lines are accepted` | R3-01 | Corregido |
-| R4-02 | medium | La inspección acumulaba sin límite el relleno de espacios de la cabecera | Tope de 64 KiB que rechaza | e622575 | `a head padded with whitespace past the raw limit` | — | Corregido |
-| R4-03 | low | Un uso incorrecto (TypeError) dejaba la URL en la traza | Borrar argumentos también ante otras excepciones | e622575 | `test_misuse_errors_hold_no_input_either` | R3-04 | Corregido |
+| ID | Severity | Finding | Fix | Commit | Regression test | Duplicate of | State | Fix reviewed by |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| R4-01 | high | An RTSP or ICE interim response bypassed the head inspection | Refuse any non-HTTP status line | e622575 | `only HTTP status lines are accepted` | R3-01 | Fixed | R5 |
+| R4-02 | medium | The inspection buffered header padding without limit | Fail-closed bound on the raw head | e622575 | `a head padded with whitespace past the raw limit` | — | Fixed | R5 (bound later raised, not reviewed) |
+| R4-03 | low | A TypeError from misuse left the URL in the traceback | Delete arguments for other exceptions too | e622575 | `test_misuse_errors_hold_no_input_either` | R3-04 | Fixed | Not independently reviewed |
 
 ## R5
 
-| ID | Severity | Finding | Fix | Commit | Regression test | Duplicate of | State |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| R5-01 | medium | Con --insecure-http-parser en el proceso, la inspección se esquivaba (condicional) | Fijar el analizador estricto en cada petición | b5aa6c5 | `a lenient parser enabled for the process` | R4-01 | Corregido |
-| R5-02 | low | Miles de cabeceras diminutas dentro del límite de Node se rechazaban | Tope en bruto de 128 KiB | b5aa6c5 | `many tiny headers within the parser` | — | Corregido |
+| ID | Severity | Finding | Fix | Commit | Regression test | Duplicate of | State | Fix reviewed by |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| R5-01 | medium | With --insecure-http-parser the inspection was bypassed (conditional) | Force the strict parser per request | b5aa6c5 | `a lenient parser enabled for the process` | R4-01 | Fixed | Not independently reviewed |
+| R5-02 | low | Thousands of tiny headers within Node's limit were refused | Raw bound of 128 KiB | b5aa6c5 | `many tiny headers within the parser` | — | Fixed | Not independently reviewed |
 
 ## Totals
 
