@@ -79,7 +79,7 @@ class Transport(unittest.TestCase):
 
     def test_nondefault_host_and_head(self) -> None:
         requests: list[bytes] = []
-        wire = b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok"
+        wire = b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\n"
         with loopback([wire], requests) as port:
             response = fetch(port, method="HEAD", path="/")
         assert isinstance(response, Response)

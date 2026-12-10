@@ -24,16 +24,24 @@ export async function runFetch(input: string, options: SafeFetchOptions, deps: D
   const controller = new AbortController()
   const expire = () => controller.abort(new SafeFetchError('TIMEOUT'))
   const cancel = () => controller.abort(new SafeFetchError('ABORTED'))
+  const caller = config.signal
+  let observed: AbortSignal | undefined
+  // A signal that stops being readable counts as aborted rather than leaking its error.
+  const callerAborted = (signal: AbortSignal): boolean => {
+    try { return isAborted(signal) } catch { return true }
+  }
   const check = () => {
+    // The event can be suppressed by the caller's own listeners; the state cannot.
+    if (caller && callerAborted(caller)) cancel()
     if (performance.now() - start >= config.timeoutMs) expire()
     controller.signal.throwIfAborted()
   }
   const timer = setTimeout(expire, Math.max(0,config.timeoutMs - (performance.now()-start)))
-  // Platform methods only: the caller's signal may carry replaced members.
-  const caller = config.signal
   const cancelled = new Promise<never>((_,reject) => {
     controller.signal.addEventListener('abort',() => reject(controller.signal.reason),{once:true})
   })
+  // An abort can happen before anything awaits this promise.
+  cancelled.catch(() => {})
   async function execute() {
     let current = input
     for (let hop = 0; ; hop++) {
@@ -66,8 +74,10 @@ export async function runFetch(input: string, options: SafeFetchOptions, deps: D
   }
   try {
     if (caller) {
-      EventTarget.prototype.addEventListener.call(caller,'abort',cancel,{once:true})
-      if (isAborted(caller)) cancel()
+      // A derived signal is private, so no caller listener or member can intercept it.
+      observed = AbortSignal.any([caller])
+      observed.addEventListener('abort',cancel,{once:true})
+      if (callerAborted(caller)) cancel()
     }
     return await Promise.race([execute(),cancelled])
   }
@@ -76,11 +86,7 @@ export async function runFetch(input: string, options: SafeFetchOptions, deps: D
     throw error instanceof SafeFetchError ? error : new SafeFetchError('CONNECTION')
   } finally {
     clearTimeout(timer)
-    try {
-      if (caller) EventTarget.prototype.removeEventListener.call(caller,'abort',cancel)
-    } catch {
-      // Only a hostile signal can throw here; it must not replace the outcome.
-    }
+    observed?.removeEventListener('abort',cancel)
   }
 }
 

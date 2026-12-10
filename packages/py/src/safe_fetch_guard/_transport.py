@@ -82,7 +82,11 @@ _OWS = " \t"
 _STATUS_LINE = re.compile(
     rb"HTTP/(?:0\.9|1\.0|1\.1|2\.0) ([0-9]{3})(?: ([\t\x20-\x7e\x80-\xff]*))?\r\n")
 _FIELD_LINE = re.compile(rb"([!#$%&'*+\-.^_`|~0-9A-Za-z]+):([\t\x20-\x7e\x80-\xff]*)\r\n")
-_CHUNK_LINE = re.compile(rb"([0-9A-Fa-f]+)(?:;[\t\x20-\x7e\x80-\xff]*)?\r\n")
+# The chunk extension grammar Node accepts: no whitespace around ";" or "=".
+_TOKEN = rb"[!#$%&'*+\-.^_`|~0-9A-Za-z]+"
+_QUOTED = rb'"(?:[\t \x21\x23-\x5b\x5d-\x7e\x80-\xff]|\\[\t\x20-\x7e\x80-\xff])*"'
+_CHUNK_LINE = re.compile(
+    rb"([0-9A-Fa-f]+)(?:;" + _TOKEN + rb"(?:=(?:" + _TOKEN + rb"|" + _QUOTED + rb")?)?)*\r\n")
 _EXCLUDED = ("connection", "keep-alive", "proxy-authenticate", "proxy-authorization", "te",
              "trailer", "transfer-encoding", "upgrade", "content-length")
 
@@ -141,6 +145,18 @@ class _Stream:
             data = b""
         self.buffer.extend(data)
         return bool(data)
+
+    def expect_nothing_more(self) -> None:
+        """Reject bytes after the message that have already arrived, without waiting."""
+        if not self.buffer:
+            self.remaining()
+            try:
+                self.buffer.extend(self.sock.recv(1))
+            except OSError:
+                # Nothing pending (BlockingIOError, TLS want-read) or already closed.
+                return
+        if self.buffer:
+            raise SafeFetchError("RESPONSE_PROTOCOL")
 
     def take(self, size: int) -> bytes:
         data = bytes(self.buffer[:size])
@@ -204,6 +220,8 @@ def _read_head(stream: _Stream) -> _Head:
     while True:
         line = stream.line(budget)
         budget -= len(line)
+        if line == b"\r\n":
+            continue
         match = _STATUS_LINE.fullmatch(line)
         if match is None:
             raise SafeFetchError("RESPONSE_PROTOCOL")
@@ -222,12 +240,16 @@ def _chunked(stream: _Stream) -> Iterator[bytes]:
         if match is None:
             raise SafeFetchError("RESPONSE_PROTOCOL")
         size = int(match[1], 16)
+        if size >= 2**64:
+            raise SafeFetchError("RESPONSE_PROTOCOL")
         if not size:
             break
         yield from stream.exactly(size)
         if b"".join(stream.exactly(2)) != b"\r\n":
             raise SafeFetchError("RESPONSE_PROTOCOL")
-    _fields(stream, _LIMIT)
+    trailers, _ = _fields(stream, _LIMIT)
+    if any(name == "content-length" for name, _ in trailers):
+        raise SafeFetchError("RESPONSE_PROTOCOL")
 
 
 def _framed(stream: _Stream, length: int | None, chunked: bool) -> Iterator[bytes]:
@@ -238,8 +260,7 @@ def _framed(stream: _Stream, length: int | None, chunked: bool) -> Iterator[byte
         yield from stream.exactly(length)
     else:
         yield from stream.until_close()
-    if stream.buffer:
-        raise SafeFetchError("RESPONSE_PROTOCOL")
+    stream.expect_nothing_more()
 
 
 def _framing(head: _Head) -> tuple[int | None, bool]:
@@ -287,6 +308,8 @@ def _receive(stream: _Stream, config: RequestConfiguration) -> Response | str:
             # No body is exposed, but any bytes get the same checks. None at all
             # is a normal 205, whatever coding it declares.
             decode(itertools.chain((first,), chunks), coding, config.max_response_bytes)
+    else:
+        stream.expect_nothing_more()
     return Response(head.status, head.reason, headers, body)
 
 

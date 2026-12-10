@@ -253,3 +253,20 @@ test('total deadline aborts an active request', async () => {
   }),{code:'TIMEOUT'})
   assert.equal(requestSignal.aborted,true)
 })
+
+test('an earlier listener cannot hide a caller abort', async () => {
+  for (const answer of [true, false]) {
+    const controller = new AbortController()
+    controller.signal.addEventListener('abort', event => event.stopImmediatePropagation())
+    const started = performance.now()
+    await assert.rejects(runFetch('https://fixture.example/', {signal: controller.signal, timeoutMs: 5000}, {
+      lookup: async () => [{address: '93.184.216.34', family: 4}],
+      request: async () => {
+        controller.abort()
+        if (answer) return {response: new Response('late')}
+        return new Promise(() => {})
+      },
+    }), {code: 'ABORTED'})
+    assert.ok(performance.now() - started < 2000)
+  }
+})

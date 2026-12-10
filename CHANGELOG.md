@@ -16,6 +16,7 @@ All notable changes to this project will be documented here. This changelog foll
 
 ### Fixed
 
+- A caller abort could be lost behind another listener, and surplus or malformed chunk framing could be accepted by the Python transport.
 - `safeFetch` could drop caller allow and deny rules held in prototypes or non-enumerable properties.
 - Truncated, reset or mis-framed responses could be returned as successful or hang until the deadline.
 - Header and status-line validation, interim responses, status range, content-coding errors, cancellation and adapter header handling. See [ADR 0011](docs/decisions/0011-parity-tightening-after-review.md).
