@@ -323,3 +323,11 @@ Phase 5 merged into main in commit 0ea6ee13d2b4dbb0c5b3fd3a3049fb17ba95ebe2. [Ma
 - **After the closure, local only.** `230848f` makes `check-docs` cover every release version literal. `2258895` strengthens CI-06 tests. `acc092e` fixes CL-09. `1751947` fixes the npm publish step of `release.yml`: npm 11.21.3 reads `release-assets/<name>.tgz` as a GitHub repository, reproduced offline with its own parser, and `check-docs` now requires the `./` path. The workflow has never run. `main` still has the old step.
 - **Verification of those commits (local only).** `check-all` passed (TypeScript tests, coverage gates, archive consumers, parity of 42 fixtures, 7 options and 17 errors, documentation). Python: 135 tests in five consecutive runs, Ruff, strict mypy, 99.42% lines and 98.43% branches.
 
+## Phase 7 local preparation (2026-12-10)
+
+- **Done.** Artifacts built and checked from `667c281`, including both extras at their declared minimum versions; hashes, combinations and the state of each criterion are in [PHASE_7_ARTIFACTS.md](PHASE_7_ARTIFACTS.md). Owner steps are in [PHASE_7_OWNER_CHECKLIST.md](PHASE_7_OWNER_CHECKLIST.md).
+- **Further commits, local only.** `30c8f4b` (stricter fixtures), `9841fd6` (`check-docs` pins every `npm publish` line), `b13d289` (reproducible Python release archives), `667c281` (release documentation and register). One agent review of `84141fb..53d7a94` found nothing above low severity; the fixes to what it found were checked by fault injection only.
+- **Verification.** Local Windows: 135 Python tests, Ruff, `check-docs`, `check-context`; actionlint 1.7.12 with ShellCheck 0.12.0 on all workflows. No commit after `4327070` has run in hosted CI.
+- **Still not observed.** The CI run on `main` (API 404 and browser extension not connected on a second attempt).
+- **Next owner.** Decide the items in the checklist, starting with a push so hosted CI covers the local commits. Phase 8 is not authorized.
+

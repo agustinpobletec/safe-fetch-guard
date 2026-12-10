@@ -4,6 +4,8 @@ Working checklist for the phases after the Python port. It expands the exit crit
 
 ## Phase 7: release and community
 
+Current state: [PHASE_7_ARTIFACTS.md](PHASE_7_ARTIFACTS.md). Owner steps: [PHASE_7_OWNER_CHECKLIST.md](PHASE_7_OWNER_CHECKLIST.md).
+
 | Criterion | Evidence required | Who |
 | --- | --- | --- |
 | Phase 6 is on `main` | Merge commit and green hosted CI, including the Python matrix | Owner authorizes push and merge |
