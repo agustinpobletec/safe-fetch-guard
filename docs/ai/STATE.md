@@ -1,10 +1,10 @@
 # Project state
 
-Last updated: 2026-12-09
+Last updated: 2026-12-10
 
 ## Current phase
 
-Phases 1–5 are complete on `main`. Phase 6 is integrated and committed locally on `phase-6-integrate`, together with fixes from an adversarial review and preparation for Phases 7 and 8. Nothing has been pushed, merged or published. Hosted CI has not run for this branch.
+Phases 1–5 are complete on `main` (`0ea6ee1`). Phase 6 is on `phase-6-integrate`, pushed at `25a80eb`, where [CI run #27](https://github.com/agustinpobletec/safe-fetch-guard/actions/runs/48470305639) passed 11 of 11 jobs (reported by the owner). The closure review then added tests and documentation corrections that are **local and have not run in hosted CI**. Evidence and open items: [PHASE_6_CLOSURE.md](PHASE_6_CLOSURE.md). Nothing has been merged, tagged or published. Phase 7 has not started.
 
 ## Completed tasks
 
@@ -290,3 +290,14 @@ Phase 5 merged into main in commit 0ea6ee13d2b4dbb0c5b3fd3a3049fb17ba95ebe2. [Ma
 - **Decision (conservative).** Only `typing_extensions` changed. mypy 1.15.0 declares classifiers up to 3.13; official 3.15 support starts at mypy 2.4, which needs new pins (`pathspec`, `librt`, `ast-serialize`). Whether 1.15.0 works on 3.15 depends on the next run. 4.16.0 is the first `typing_extensions` release whose changelog declares 3.15 support.
 - **Mutation check.** With the poll interval raised past the test timeout, only the Node 22 cancellation test fails (41 of 42 pass, `TIMEOUT`).
 - **Next owner.** Read the next CI run. Merge, tags and publication remain unauthorized.
+
+## CI run 27 and Phase 6 closure review (2026-12-10)
+
+- **CI run 27 on `25a80eb`, reported by the owner and not read by this session:** 11 of 11 jobs passed. Node 22 passed 191 of 191 tests, parity, package check and docs. The TCP reset test passed on Ubuntu. Python 3.12 on Ubuntu passed 119 tests, wheel and sdist verification, 99.41% lines and 98.43% branches. Python 3.15 passed mypy, 119 tests and parity on Ubuntu and Windows. Python 3.10 passed and stays non-blocking. Run: https://github.com/agustinpobletec/safe-fetch-guard/actions/runs/48470305639
+- **This settles** the pending Linux, Node 22 and Python 3.15 items of the previous section, including the source-read predictions about `ada` and `AbortSignal.any` as far as the tests exercise them, and mypy 1.15.0 on 3.15.
+- **Review finding.** The Tests row of [DEFINITION_OF_DONE.md](DEFINITION_OF_DONE.md) was not met at `25a80eb`: no adapter test reached the real transport, and the Python suite passed with redirect revalidation or caller options removed. No product defect of that kind was found.
+- **Done.** `test_closure.py` and stronger cancellation tests; corrections to statements that claimed more than was checked; [PHASE_6_CLOSURE.md](PHASE_6_CLOSURE.md).
+- **Verification (local: Windows, CPython 3.12.10, Node 26.14.0).** `check-all` passed with 191 TypeScript tests and parity of 42 fixtures, 7 options and 17 errors. Python: 133 tests, Ruff, strict mypy, 99.41% lines and 98.43% branches, wheel and sdist verification. 14 injected faults were each detected by the closure tests.
+- **Not verified.** The new tests on Linux, on other CPython versions and in hosted CI. Every release workflow. macOS.
+- **Open.** CI-06 (weak tests) and CL-09 (traceback on a missing adapter client). Before the repository is public: the local path in history from `4809595`.
+- **Next owner.** Authorize a push of `phase-6-integrate` so that hosted CI covers the new tests. Merge, tags, publication, visibility and Phase 7 remain unauthorized. PR #1 and the other branches were not touched.

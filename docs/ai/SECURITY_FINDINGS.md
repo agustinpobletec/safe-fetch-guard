@@ -10,7 +10,8 @@ Findings from the Phase 6 reviews. Severity is the one assigned by the verifier 
 | R3 | Third review of `62143bf^..880e8fa` (8 findings) | R4 |
 | R4 | Focused review of the R3 fixes (3 findings) | R5, limited to the head inspection |
 | R5 | Last pass on `e622575` (2 findings) | None: these two fixes have regression tests but no independent review |
-| CI | Run 26 on `d8502de` and its investigation and its review (8 findings) | Next CI run |
+| CI | Run 26 on `d8502de` and its investigation and its review (8 findings) | CI run 27 |
+| CL | Phase 6 closure review of `25a80eb` (10 findings) | Independent review of the new tests |
 
 ## R1
 
@@ -101,15 +102,30 @@ Findings from the Phase 6 reviews. Severity is the one assigned by the verifier 
 
 | ID | Severity | Finding | Fix | Commit | Regression test | Duplicate of | State | Fix reviewed by |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| CI-01 | medium | Reset tests sent a normal close on Linux | Native `linger` layout, armed state asserted | 5ee401a | `test_reset_is_a_protocol_error` | — | Fixed (Linux run pending) | CI review |
-| CI-02 | low | The pinned `typing_extensions` cannot be imported on CPython 3.15 | Pin 4.16.0 | 586c14e | — | — | Fixed (3.15 run pending) | CI review |
-| CI-03 | low | Reference outcomes differ by `ada` major and parity named no URL | Assert per major and print every mismatch | 8f1f2be | `check-parity` | — | Accepted divergence (Node 22 run pending) | CI review |
-| CI-04 | medium | On Node 22 a hostile signal member broke the request or lost a later abort | Poll the platform state | 2f9a7a8 | `AbortSignal.any reads caller members` | — | Fixed (Node 22 run pending) | CI review |
+| CI-01 | medium | Reset tests sent a normal close on Linux | Native `linger` layout, armed state asserted | 5ee401a | `test_reset_is_a_protocol_error` | — | Fixed (CI run 27) | CI review |
+| CI-02 | low | The pinned `typing_extensions` cannot be imported on CPython 3.15 | Pin 4.16.0 | 586c14e | — | — | Fixed (CI run 27) | CI review |
+| CI-03 | low | Reference outcomes differ by `ada` major and parity named no URL | Assert per major and print every mismatch | 8f1f2be | `check-parity` | — | Accepted divergence (CI run 27) | CI review |
+| CI-04 | medium | On Node 22 a hostile signal member broke the request or lost a later abort | Poll the platform state | 2f9a7a8 | `AbortSignal.any reads caller members` | — | Fixed (CI run 27) | CI review |
 | CI-05 | low | A send failure test passed without the injected failure | Valid peer response and call assertion | ef69ac7 | `test_send_failure_is_a_protocol_error` | — | Fixed | CI review |
-| CI-06 | low | Other Python tests and the loopback fixture can hide a missing behaviour | None yet | — | — | — | Open | — |
+| CI-06 | low | Some Python tests and the loopback fixture can hide a missing behaviour (listed in PHASE_6_CLOSURE.md) | None yet | — | — | — | Open | — |
 | CI-07 | medium | The new cancellation test passed without the polling backstop | Abort with the request in flight; checked by removing the poll | d5a2267 | `AbortSignal.any reads caller members` | — | Fixed | Not independently reviewed |
 | CI-08 | low | The reworked parity loop would ignore missing reference outcomes | Strict zip | d5a2267 | `check-parity` | — | Fixed | Not independently reviewed |
 
+## CL
+
+| ID | Severity | Finding | Fix | Commit | Regression test | Duplicate of | State | Fix reviewed by |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| CL-01 | medium | No test took an adapter to the transport, and dropped options passed | Entry point tests over the real transport | — | `test_caller_options_reach_the_transport` | — | Fixed (local) | CL review |
+| CL-02 | medium | Per-hop policy and DNS revalidation could be removed unnoticed in Python | Redirect tests | — | `test_every_redirect_hop_is_revalidated` | — | Fixed (local) | CL review |
+| CL-03 | low | TLS mismatch for an IP literal was untested | Add the case | — | `test_identity_and_trust_hold_through_every_entry_point` | — | Fixed (local) | CL review |
+| CL-04 | low | Ignoring proxy variables was untested in Python | Add the case | — | `test_proxy_variables_are_ignored` | — | Fixed (local) | CL review |
+| CL-05 | low | Only empty headers options were tested | Non-empty cases | — | `test_non_empty_headers_are_rejected_before_any_lookup` | — | Fixed (local) | CL review |
+| CL-06 | low | A dial after the DNS deadline could not fail a test | Record dials | — | `test_nothing_is_dialed_after_the_deadline_expires_in_dns` | — | Fixed (local) | CL review |
+| CL-07 | low | Refused heads (101, Transfer-Encoding with Content-Length) passed when skipped | Follow each with a valid response | — | `test_refused_heads_are_not_just_skipped` | — | Fixed (local) | CL review |
+| CL-08 | low | Most hop-by-hop headers were not asserted | Assert all | — | `test_hop_by_hop_headers_are_removed` | — | Fixed (local) | CL review |
+| CL-09 | low | A missing adapter client leaves the URL in traceback frames | None yet | — | — | — | Open | — |
+| CL-10 | low | Undocumented differences and statements claiming a single difference | Document them | — | `check-docs` | — | Fixed (local) | CL review |
+
 ## Totals
 
-63 entries, of which 8 are marked as duplicates, leaving 55 distinct problems. R1-10 and CI-03 are accepted, fail-closed divergences, and CI-06 is open.
+73 entries, of which 8 are marked as duplicates, leaving 65 distinct problems. R1-10 and CI-03 are accepted, fail-closed divergences, and CI-06 and CL-09 are open.

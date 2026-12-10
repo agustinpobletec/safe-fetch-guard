@@ -1,0 +1,72 @@
+# Phase 6 closure evidence
+
+Exit criterion ([ROADMAP.md](ROADMAP.md)): shared fixtures, package installation and adapter transport checks pass.
+
+## Where each result comes from
+
+| Source | Tree | What it covers |
+| --- | --- | --- |
+| [CI run #27](https://github.com/agustinpobletec/safe-fetch-guard/actions/runs/48470305639), reported by the owner and not read by an agent session | `25a80eb` | 11 of 11 jobs passed. Node 22: 191 of 191 tests, parity, package check and docs. Ubuntu: the TCP reset test. Python 3.12 on Ubuntu: 119 tests, wheel and sdist verification, 99.41% lines and 98.43% branches. Python 3.15 on Ubuntu and Windows: mypy, 119 tests and parity. Python 3.10 passed and stays non-blocking |
+| Local run, Windows, Node 26.14.0, CPython 3.12.10 | Local commits after `25a80eb` | The closure tests below. **Not run in hosted CI** |
+
+No release workflow (`release.yml`, `release-python.yml`) was exercised by CI run #27 or locally. CodeQL, Dependency Review and Scorecard did not run for this branch.
+
+## Adapters
+
+Both adapters parse the options, call the core `safe_fetch` with them and build the client's response object from the result ([requests](../../packages/py/src/safe_fetch_guard/adapters/requests.py), [httpx](../../packages/py/src/safe_fetch_guard/adapters/httpx.py)). They never dial.
+
+Until this audit every adapter test that got past address checks replaced `safe_fetch` with a double, so nothing showed that an adapter reached the transport or passed its options on. [test_closure.py](../../packages/py/tests/test_closure.py) now runs `safe_fetch`, `safe_fetch_requests` and `safe_fetch_httpx` through the real core and transport. Only name resolution and the destination of the socket connection are replaced.
+
+| Guarantee | Test in `test_closure.py` | What it asserts, for all three entry points |
+| --- | --- | --- |
+| Pinned IP | `test_the_validated_address_is_the_one_dialed` | One lookup, the approved numeric address is dialed, no resolution inside the transport, `Host` is the URL authority |
+| SNI and TLS verification | `test_identity_and_trust_hold_through_every_entry_point` | SNI is the host name; wrong name, untrusted issuer and an IP address missing from the certificate give `TLS` |
+| Revalidation on every hop | `test_every_redirect_hop_is_revalidated`, `test_each_hop_is_resolved_and_pinned_again` | Private literals, a name resolving to loopback, another scheme and a denylisted host are refused without a second dial; each hop is resolved and pinned |
+| Caller headers and transport knobs | `test_non_empty_headers_are_rejected_before_any_lookup` | `INVALID_POLICY` with no lookup or dial for `headers`, `verify` and `proxies` |
+| Limits and options | `test_caller_options_reach_the_transport` | Denylist, signal, byte limit, method, redirect limit and deadline take effect |
+| Proxy variables | `test_proxy_variables_are_ignored` | The approved address is dialed and the request line is in origin form |
+
+The detailed bounds (header size, framing, decoding, concatenated gzip members) are tested on the core only and apply to the adapters through the delegation above.
+
+Not carried over by delegation, and tested only as far as `test_requests_adapter.py` and `test_httpx_adapter.py` go: the client response object. `elapsed`, `history` and `raw` carry no real data, `requests` leaves `cookies` empty, `httpx` replaces the server reason and adds `Content-Length`, and `safe_fetch_httpx` rejects URLs over 65,536 characters.
+
+The extras are installed and exercised only at `requests` 2.34.2 and `httpx` 0.29.0, from the source tree. The declared lower bounds (`requests>=2.31`, `httpx>=0.27`) are untested, and `verify-python-pack` only locates the adapter modules in the built wheel and sdist.
+
+Mutation check: 14 injected faults (adapters or `safe_fetch` dropping options or bypassing the core, hops using the default policy, unfiltered later DNS answers, re-resolution, disabled TLS checks, accepted headers, kept hop-by-hop fields, honoured proxy variables, late dial, accepted `Transfer-Encoding` with `Content-Length` or status 101) each made at least one of these tests fail.
+
+## TypeScript package archive
+
+`npm run verify:pack` builds the archive, installs it offline in an empty project, loads it with `import` and `require`, checks that the exports are exactly `SafeFetchError`, `safeFetch` and `validateUrl`, and type-checks an `.mts` and a `.cts` consumer with `NodeNext` and `--strict`, including that a `headers` option is a type error ([verify-pack.mjs](../../packages/ts/scripts/verify-pack.mjs)). It passed in every Node job of CI run #27 and locally.
+
+Local archive `agustinpobletec-safe-fetch-guard-0.1.0.tgz` (code identical to `25a80eb`, npm 11.21.3): 58 entries, 32,423 bytes packed, SHA-256 `b5f8d2851f44a374a04fde7161b46520e96fa2e5890f3fd74d4911886532b2d6`. No archive from hosted CI is retained.
+
+The compiler is TypeScript 7.0.2 ([ADR 0010](../decisions/0010-typescript-7-toolchain.md)). That ADR's comparison with the 5.9.3 output was local and is not repeated by CI.
+
+## Divergences in force
+
+| Record | Divergence |
+| --- | --- |
+| [ADR 0009](../decisions/0009-python-core-and-parity.md) | Python has no Brotli: it omits `br` and answers `RESPONSE_ENCODING`, also for bodyless responses |
+| [ADR 0011](../decisions/0011-parity-tightening-after-review.md) | Python rejects, and TypeScript accepts, surplus bytes already received, a bare line feed before the status line and an empty chunk extension name. The 16 KiB head limit is counted differently. Two cases give timing-dependent codes |
+| [ADR 0012](../decisions/0012-python-rejects-unverified-idn-labels.md) | Python rejects `xn--` labels that TypeScript accepts. On Node 22 some give `INVALID_URL` in TypeScript and `HOST` in Python |
+| [Python README](../../packages/py/README.md), no ADR yet | Python rejects a `Content-Encoding` padded with a non-breaking space; TLS trust inputs differ (`SSL_CERT_FILE` against `NODE_EXTRA_CA_CERTS`); `None` is not an omitted option |
+
+No probe found Python accepting a URL, redirect or response that TypeScript refuses. Trust configuration from the environment is the one input where Python can accept a server that Node rejects. Shared fixtures use the default policy and an injected transport, so they do not compare wire behaviour.
+
+## Weak tests that remain (CI-06, open)
+
+| Weakness | Guarantee left weakly tested | Covered elsewhere | Affects the criterion |
+| --- | --- | --- | --- |
+| First case of `test_unexpected_failures_are_wrapped` passes without its patch | A DNS worker that cannot start is `CONNECTION` | No | No |
+| TLS fail-closed cases do not check why the handshake failed | Attribution only; disabling verification does fail them | The success cases | No |
+| The loopback fixture swallows server `OSError` | A server-side failure can hide behind an expected client error | No error was swallowed in an instrumented Windows run; Linux not instrumented | No |
+| Some `self.fail` request doubles are swallowed by `run_fetch` | "Never dialed" on a pre-aborted or late request | The late-DNS case is now asserted by a recorder in `test_closure.py` | No |
+| DNS slot release after a failed thread start | Resolver capacity | No | No |
+
+`test_send` was part of CI-06 and affected an acceptance line of [DESIGN.md](../../DESIGN.md) (cancellation and deadline in each stage). It now asserts that the send was reached, and each stage also runs with the deadline.
+
+## Open before other milestones
+
+- **Before the repository is public:** a local user path remains in history from commit `4809595`.
+- **Before a release:** run the release workflows; install each extra from the built wheel and exercise it; test or raise the adapter lower bounds; derive the Python `User-Agent` version from the package version.
+- **Product, low:** calling an adapter without its client library raises `ModuleNotFoundError` whose traceback can still hold the URL (finding CL-09).
