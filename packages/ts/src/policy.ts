@@ -136,7 +136,7 @@ export function addressAllowed(address: string, policy: UrlPolicy): boolean {
 }
 
 function cleanReference(raw: string): void {
-  if (typeof raw !== "string" || !raw || /[\s\\\u0000-\u001f\u007f]/u.test(raw)) {
+  if (typeof raw !== "string" || !raw || /[\s\\\u0000-\u001f\u007f\u0085\ud800-\udfff]/u.test(raw)) {
     throw new SafeFetchError("INVALID_URL");
   }
 }
@@ -147,7 +147,9 @@ function authority(reference: string): string {
   if (!raw || raw.includes("%") || /[^\x21-\x7e]/.test(raw)) throw new SafeFetchError("HOST");
   const host = /^(\[[\da-f:.]+\]|[^:[\]]+)(?::[0-9]+)?$/i.exec(raw)?.[1];
   if (!host) throw new SafeFetchError("HOST");
-  return host.replace(/^\[|\]$/g, "").replace(/\.$/, "").toLowerCase();
+  const name = host.startsWith("[") ? host.slice(1, -1) : host.replace(/\.$/, "");
+  if (name.endsWith(".")) throw new SafeFetchError("HOST");
+  return name.toLowerCase();
 }
 
 function absolute(raw: string) {
