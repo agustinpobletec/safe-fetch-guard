@@ -155,6 +155,10 @@ def validate_compiled(raw: str, policy: Policy) -> ValidatedUrl:
     if not m or "%" in authority or not authority.isascii():
         raise SafeFetchError("HOST")
     host = m[1].lower()
+    # A WHATWG URL parser fails on these before any name or policy check.
+    port_text = (m[2] or "").lstrip("0") or "0"
+    if len(port_text) > 5 or int(port_text) > 65535 or any(c in "<>^|" for c in host):
+        raise SafeFetchError("INVALID_URL")
     bracketed = host.startswith("[")
     host = host[1:-1] if bracketed else host.removesuffix(".")
     if host.endswith("."):
@@ -172,9 +176,6 @@ def validate_compiled(raw: str, policy: Policy) -> ValidatedUrl:
     else:
         host = str((IPv4Address if address.bits == 32 else IPv6Address)(address.value))
     default = 443 if scheme == "https" else 80
-    port_text = (m[2] or "").lstrip("0") or "0"
-    if len(port_text) > 5 or int(port_text) > 65535:
-        raise SafeFetchError("INVALID_URL")
     port = int(port_text) if m[2] else default
     if scheme not in policy.schemes:
         raise SafeFetchError("SCHEME")

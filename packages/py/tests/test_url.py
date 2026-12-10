@@ -67,6 +67,19 @@ class UrlTests(unittest.TestCase):
                 validate_url(url)
             self.assertEqual(error.exception.code, code)
 
+    def test_unparseable_hosts_and_ports_precede_name_checks(self) -> None:
+        for url in ("https://a.b<co", "http://a.b>co", "http://a.b^co", "http://a.b|co",
+                    "http://^", "http://|", "http://a:65536", "http://a:99999999",
+                    "http://xn--abc.example:65536", "http://localhost:65536"):
+            with self.subTest(url=url), self.assertRaises(SafeFetchError) as error:
+                validate_url(url)
+            self.assertEqual(error.exception.code, "INVALID_URL")
+        # Names that parse but are not permitted keep the HOST code.
+        for url in ('http://a.b"co', "http://a.b{co", "http://a:65535", "http://a%7c.com"):
+            with self.subTest(url=url), self.assertRaises(SafeFetchError) as error:
+                validate_url(url)
+            self.assertEqual(error.exception.code, "HOST")
+
     def test_paths(self) -> None:
         for path, expected in (
             ("/a/b/.", "/a/b/"), ("/..", "/"), ("/%2E%2E/b//c", "/b//c"),
