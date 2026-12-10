@@ -2,6 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {runFetch} from '../dist/esm/fetch.js'
 import {DialFailure} from '../dist/esm/transport.js'
+import {validateUrl} from '../dist/esm/policy.js'
+import {SafeFetchError} from '../dist/esm/errors.js'
 
 function harness(answers = ['8.8.8.8'], request = async () => ({response: new Response('ok')})) {
   const names = [], peers = [], urls = []
@@ -163,6 +165,44 @@ test('DNS errors do not reveal resolver details, URL paths, or query values', as
     ![error.message,JSON.stringify(error),error.stack].some(value => value.includes(secret)) &&
     ![error.message,JSON.stringify(error),error.stack].some(value => value.includes('private-path')))
 })
+const hidden = (target, name, value) => Object.defineProperty(target, name, {value, enumerable: false})
+const restrictivePolicies = {
+  'class getter rules': () => ({denylist: new (class { get hosts() { return ['fixture.example'] } })()}),
+  'Object.create allow rules': () => ({allowlist: Object.create({cidrs: ['1.1.1.1/32']})}),
+  'prototype denylist': () => Object.create({denylist: {hosts: ['fixture.example']}}),
+  'non-enumerable hosts': () => ({denylist: hidden({}, 'hosts', ['fixture.example'])}),
+  'non-enumerable denylist': () => hidden({}, 'denylist', {hosts: ['fixture.example']}),
+  'non-enumerable allowedSchemes': () => hidden({}, 'allowedSchemes', ['http']),
+  'non-enumerable allowedPorts entry': () => ({allowedPorts: hidden({}, 'https', [8443])}),
+  'overridden array iterator': () => {
+    const hosts = ['fixture.example']
+    hosts[Symbol.iterator] = function* () {}
+    return {denylist: {hosts}}
+  },
+  'revoked proxy': () => { const {proxy, revoke} = Proxy.revocable({}, {}); revoke(); return proxy },
+  'trapping proxy': () => new Proxy({}, {get() { throw new Error('SECRET') }, ownKeys() { throw new Error('SECRET') }}),
+}
+for (const [label, make] of Object.entries(restrictivePolicies)) {
+  test(`safeFetch and validateUrl reject alike: ${label}`, async () => {
+    let expected
+    try { validateUrl('https://fixture.example/', make()) } catch (error) { expected = error }
+    assert.ok(expected instanceof SafeFetchError, `validateUrl: ${expected}`)
+    const h = harness(['93.184.216.34'])
+    await assert.rejects(h.fetch({policy: make()}), {code: expected.code})
+    assert.deepEqual(h.peers, [])
+    if (expected.code === 'INVALID_POLICY') assert.deepEqual(h.names, [])
+  })
+}
+
+test('safeFetch keeps non-enumerable CIDR rules for literals and DNS answers', async () => {
+  const policy = () => ({denylist: hidden({}, 'cidrs', ['93.184.216.0/24'])})
+  for (const input of ['https://93.184.216.34/', 'https://fixture.example/']) {
+    const h = harness(['93.184.216.34'])
+    await assert.rejects(h.fetch({policy: policy()}, input), {code: 'ADDRESS'})
+    assert.deepEqual(h.peers, [])
+  }
+})
+
 test('total deadline aborts an active request', async () => {
   let requestSignal
   await assert.rejects(runFetch('https://fixture.example/',{timeoutMs:10},{

@@ -1,4 +1,5 @@
 import {SafeFetchError} from './errors.js';
+import {snapshotPolicy} from './policy.js';
 import type {UrlPolicy} from './policy.js';
 
 export interface SafeFetchOptions {
@@ -54,12 +55,7 @@ export function snapshotOptions(options: SafeFetchOptions = {}): RequestConfigur
   if (method !== 'GET' && method !== 'HEAD') invalid();
   if (options.signal !== undefined && !(options.signal instanceof AbortSignal)) invalid();
 
-  let policy: UrlPolicy;
-  try {
-    policy = options.policy === undefined ? {} : structuredClone(options.policy);
-  } catch {
-    invalid();
-  }
+  const policy = options.policy === undefined ? {} : snapshotPolicy(options.policy);
 
   return {
     method,

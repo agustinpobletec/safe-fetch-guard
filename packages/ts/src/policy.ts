@@ -76,6 +76,49 @@ function compile(policy: UrlPolicy) {
   return { allow: rules(policy.allowlist), deny: rules(policy.denylist), nat64: translationPrefixes(prefixes) };
 }
 
+function record(value: unknown, permitted: readonly string[]): Record<string, unknown> {
+  keys(value, permitted);
+  const copy: Record<string, unknown> = {};
+  for (const key of Reflect.ownKeys(value as object) as string[]) {
+    copy[key] = Object.getOwnPropertyDescriptor(value, key)!.value;
+  }
+  return copy;
+}
+
+function items(value: unknown): unknown {
+  if (!Array.isArray(value)) return value;
+  const copy: unknown[] = [];
+  for (let index = 0; index < value.length; index++) {
+    if (!(index in value)) invalid();
+    copy.push(value[index]);
+  }
+  return copy;
+}
+
+// A validated plain copy that keeps every own member, enumerable or not.
+// Both public entry points evaluate this copy, so neither can see rules the other drops.
+export function snapshotPolicy(policy: unknown): UrlPolicy {
+  try {
+    const copy = record(policy,
+      ["allowedSchemes", "allowedPorts", "allowlist", "denylist", "mixedDnsAnswers", "nat64Prefixes"]);
+    for (const name of ["allowedSchemes", "nat64Prefixes"]) {
+      if (copy[name] !== undefined) copy[name] = items(copy[name]);
+    }
+    for (const [name, members] of [
+      ["allowedPorts", ["http", "https"]], ["allowlist", ["hosts", "cidrs"]], ["denylist", ["hosts", "cidrs"]],
+    ] as const) {
+      if (copy[name] === undefined) continue;
+      const nested = record(copy[name], members);
+      for (const key of Object.keys(nested)) nested[key] = items(nested[key]);
+      copy[name] = nested;
+    }
+    compile(copy as UrlPolicy);
+    return copy as UrlPolicy;
+  } catch {
+    invalid();
+  }
+}
+
 function approved(ip: Address, config: ReturnType<typeof compile>): boolean {
   const translation = contains(mapped, ip) ? mapped : config.nat64.find(p => contains(p, ip));
   const effective = translation ? embeddedIPv4(ip, translation) : ip;
@@ -129,7 +172,8 @@ function absolute(raw: string) {
   return {url, host, ip, scheme: scheme as Scheme};
 }
 
-export function validateUrl(input: string, policy: UrlPolicy = {}): ValidatedUrl {
+export function validateUrl(input: string, options: UrlPolicy = {}): ValidatedUrl {
+  const policy = snapshotPolicy(options);
   const config = compile(policy);
   const {url, host, ip, scheme} = absolute(input);
   if (policy.allowedSchemes && !policy.allowedSchemes.includes(scheme)) throw new SafeFetchError("SCHEME");
