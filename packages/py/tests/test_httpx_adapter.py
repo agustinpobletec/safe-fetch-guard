@@ -19,6 +19,31 @@ class HttpxAdapterTests(unittest.TestCase):
         self.assertEqual(response.url, "https://example.com/final")
         self.assertEqual(response.request.method, "GET")
 
+    def test_obs_text_headers(self) -> None:
+        guarded = Response(200, "OK", (("x-a", "caf\xe9"), ("vary", "A"), ("vary", "B"),
+                                       ("content-type", "text/html; charset=\xe9")), b"ok")
+        with patch("safe_fetch_guard.adapters.httpx.safe_fetch", return_value=guarded):
+            response = safe_fetch_httpx("https://example.com/")
+        self.assertIn((b"x-a", b"caf\xe9"), response.headers.raw)
+        self.assertEqual(response.headers.get_list("vary"), ["A", "B"])
+        self.assertEqual(response.content, b"ok")
+
+    def test_unrepresentable_urls_are_rejected_before_fetching(self) -> None:
+        with patch("safe_fetch_guard.adapters.httpx.safe_fetch") as guarded, \
+                self.assertRaises(SafeFetchError) as caught:
+            safe_fetch_httpx("https://example.com/" + "a" * 70000)
+        guarded.assert_not_called()
+        self.assertEqual(caught.exception.code, "INVALID_URL")
+        self.assertIsNone(caught.exception.__context__)
+
+    def test_construction_failures_are_stable_errors(self) -> None:
+        guarded = Response(200, "OK", (), b"", "https://example.com/" + "a" * 70000)
+        with patch("safe_fetch_guard.adapters.httpx.safe_fetch", return_value=guarded), \
+                self.assertRaises(SafeFetchError) as caught:
+            safe_fetch_httpx("https://example.com/")
+        self.assertEqual(caught.exception.code, "RESPONSE_PROTOCOL")
+        self.assertIsNone(caught.exception.__context__)
+
     def test_head_and_missing_body(self) -> None:
         guarded = Response(204, "No Content", (), None)
         with patch("safe_fetch_guard.adapters.httpx.safe_fetch", return_value=guarded):

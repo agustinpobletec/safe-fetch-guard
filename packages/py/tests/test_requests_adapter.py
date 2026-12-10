@@ -20,6 +20,22 @@ class RequestsAdapterTests(unittest.TestCase):
         self.assertEqual(response.url, "https://example.com/final")
         self.assertEqual(response.request.method, "GET")
 
+    def test_repeated_headers_are_combined(self) -> None:
+        guarded = Response(200, "OK", (("set-cookie", "a=1"), ("vary", "A"),
+                                       ("set-cookie", "b=2"), ("Vary", "B")), b"")
+        with patch("safe_fetch_guard.adapters.requests.safe_fetch", return_value=guarded):
+            response = safe_fetch_requests("https://example.com/")
+        self.assertEqual(response.headers["set-cookie"], "a=1, b=2")
+        self.assertEqual(response.headers["vary"], "A, B")
+
+    def test_construction_failures_are_stable_errors(self) -> None:
+        guarded = Response(200, "OK", (), b"", "https://*.example.com/SECRET")
+        with patch("safe_fetch_guard.adapters.requests.safe_fetch", return_value=guarded), \
+                self.assertRaises(SafeFetchError) as caught:
+            safe_fetch_requests("https://example.com/")
+        self.assertEqual(caught.exception.code, "RESPONSE_PROTOCOL")
+        self.assertIsNone(caught.exception.__context__)
+
     def test_head_and_missing_body(self) -> None:
         guarded = Response(200, "OK", (), None)
         with patch("safe_fetch_guard.adapters.requests.safe_fetch", return_value=guarded):

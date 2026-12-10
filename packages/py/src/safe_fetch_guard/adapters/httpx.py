@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from .._errors import SafeFetchError
 from .._fetch import safe_fetch
 from .._options import snapshot_options
 from .._url import validate_url
@@ -21,11 +22,28 @@ def safe_fetch_httpx(url: str, **options: object) -> httpx.Response:
     import httpx
 
     config = snapshot_options(options)
+    try:
+        httpx.URL(url)
+        representable = True
+    except Exception:
+        representable = False
+    if not representable:
+        # Report the core's own code when it also rejects the URL.
+        validate_url(url, config.policy)
+        raise SafeFetchError("INVALID_URL")
     guarded = safe_fetch(url, **options)
-    request = httpx.Request(config.method, guarded.url or validate_url(url).href)
-    return httpx.Response(
-        guarded.status,
-        headers=list(guarded.headers),
-        content=b"" if guarded.body is None else guarded.body,
-        request=request,
-    )
+    try:
+        request = httpx.Request(config.method, guarded.url or validate_url(url).href)
+        response = httpx.Response(
+            guarded.status,
+            headers=[(name.encode("latin-1"), value.encode("latin-1"))
+                     for name, value in guarded.headers],
+            content=b"" if guarded.body is None else guarded.body,
+            request=request,
+        )
+    except Exception:
+        pass
+    else:
+        return response
+    # Native exceptions can carry peer-controlled text, so none is chained.
+    raise SafeFetchError("RESPONSE_PROTOCOL")
