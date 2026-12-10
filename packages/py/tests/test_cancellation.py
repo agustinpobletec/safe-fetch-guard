@@ -20,22 +20,26 @@ def _never_ready(self: object, timeout: float | None = None) -> list[object]:
 
 
 class Cancellation(unittest.TestCase):
+    expected = "ABORTED"
+    # The caller signals after this delay; the total deadline is much later.
+    signal_after, timeout_ms = 0.2, 4000
+
     def run_cancelled(self, port: int, scheme: str = "http") -> None:
         signal = threading.Event()
-        timer = threading.Timer(0.2, signal.set)
+        timer = threading.Timer(self.signal_after, signal.set)
         url = target(port, scheme=scheme).href
         timer.start()
         started = time.monotonic()
         try:
             with self.assertRaises(SafeFetchError) as caught:
-                run_fetch(url, {"signal": signal, "timeout_ms": 4000, "policy": {
+                run_fetch(url, {"signal": signal, "timeout_ms": self.timeout_ms, "policy": {
                     "allowed_ports": {scheme: [port]},
                 }}, lambda name: [("93.184.216.34", 4)],
                     lambda approved, _, config, remaining: request_peer(
                         approved, "127.0.0.1", config, remaining))
         finally:
             timer.cancel()
-        self.assertEqual(caught.exception.code, "ABORTED")
+        self.assertEqual(caught.exception.code, self.expected)
         self.assertLess(time.monotonic() - started, 2)
 
     def stalled(self, prefix: bytes, scheme: str = "http") -> None:
@@ -103,6 +107,14 @@ class Cancellation(unittest.TestCase):
             with patch("socket.socket.send", send), \
                     patch.object(selectors.DefaultSelector, "select", select):
                 self.run_cancelled(listener.getsockname()[1])
+            self.assertTrue(blocked.is_set(), "the send stage was never reached")
+
+
+class Deadline(Cancellation):
+    """The same blocked stages, ended by the total deadline instead of the caller."""
+
+    expected = "TIMEOUT"
+    signal_after, timeout_ms = 30.0, 200
 
 
 if __name__ == "__main__":
