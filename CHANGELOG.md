@@ -9,6 +9,7 @@ All notable changes to this project will be documented here. This changelog foll
 - User, integration, and contributor documentation for the TypeScript package.
 - Unpublished Python 3.11+ standard-library port with shared-fixture parity and optional `requests` and `httpx` adapters.
 - CycloneDX SBOM generation and a manual PyPI trusted-publishing workflow, not yet run.
+- Parity check on every Python CI interpreter and CodeQL analysis for Python, neither yet run.
 
 ### Changed
 
@@ -16,6 +17,9 @@ All notable changes to this project will be documented here. This changelog foll
 
 ### Fixed
 
+- Python public errors could keep the original exception and internal frames reachable.
+- Python accepted some interim responses that TypeScript rejects, and returned a different code for some malformed hosts and redirect targets.
+- `SafeFetchError` could not be pickled or copied in Python, and IPv4-mapped addresses depended on the interpreter's formatting.
 - A caller abort could be lost behind another listener, and surplus or malformed chunk framing could be accepted by the Python transport.
 - `safeFetch` could drop caller allow and deny rules held in prototypes or non-enumerable properties.
 - Truncated, reset or mis-framed responses could be returned as successful or hang until the deadline.

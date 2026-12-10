@@ -1,9 +1,20 @@
 # safe-fetch-guard for Python
 
 Version 0.1.0 is under development and unpublished. The distribution name is
-`safe-fetch-guard`. Install a verified locally built wheel with
-`python -m pip install --no-deps path/to/safe_fetch_guard-0.1.0-py3-none-any.whl`.
-The core requires CPython 3.11 or later and uses only the standard library.
+`safe-fetch-guard`. The core requires CPython 3.11 or later and uses only the
+standard library. Install a verified locally built wheel:
+
+```sh
+python -m pip install --no-deps path/to/safe_fetch_guard-0.1.0-py3-none-any.whl
+```
+
+The optional adapters need their client library. Leave `--no-deps` off so pip
+can install it, and quote the argument:
+
+```sh
+python -m pip install "path/to/safe_fetch_guard-0.1.0-py3-none-any.whl[requests]"
+python -m pip install "path/to/safe_fetch_guard-0.1.0-py3-none-any.whl[httpx]"
+```
 
 ## Interface
 
@@ -19,8 +30,9 @@ The reference contract is [ADR 0009](https://github.com/agustinpobletec/safe-fet
 The port is synchronous and buffers the response. The Python transport supports
 identity, gzip and zlib-wrapped deflate, omits `br` from `Accept-Encoding` and
 rejects Brotli responses because the standard library has no Brotli decoder.
-This is the only approved wire-level difference from the TypeScript transport;
-fixture decisions and error codes match.
+This is the only approved wire-level difference from the TypeScript transport,
+and the shared fixtures produce the same decisions and error codes. Inputs
+outside the fixtures can differ; see [known differences](#known-differences).
 
 ## Optional requests and httpx adapters
 
@@ -59,8 +71,63 @@ required dependencies of the core package.
 | max_response_bytes | 1048576 | Maximum decoded bytes |
 | signal | Omitted | Optional `threading.Event` cancellation |
 
-Supplying headers or an unknown option raises `INVALID_POLICY`. The default
-mixed DNS policy is reject. IP literals and DNS answers use the range policy in
+Supplying headers or an unknown option raises `INVALID_POLICY`. Omit `signal`
+when you have no event: passing `signal=None` also raises `INVALID_POLICY`.
+
+## Policy
+
+`policy` is a `dict` accepted by `safe_fetch` and as the second argument of
+`validate_url`. Unknown keys raise `INVALID_POLICY`.
+
+| Policy key | Default | Meaning |
+| --- | --- | --- |
+| allowed_schemes | `["http", "https"]` | Schemes that may be used |
+| allowed_ports | `{"http": [80], "https": [443]}` | Ports per scheme; a supplied list replaces that scheme's default |
+| allowlist | Empty | `{"hosts": [...], "cidrs": [...]}`; each supplied list restricts |
+| denylist | Empty | Same shape; a match rejects |
+| mixed_dns_answers | `"reject"` | `"filter"` keeps only the permitted DNS answers |
+| nat64_prefixes | `[]` | Operator-specific RFC 6052 translation prefixes |
+
+Host rules match exact names or address literals, without suffix matching.
+Built-in address denials always apply.
+
+## Errors
+
+Every failure raises `SafeFetchError` with a stable `code` and a fixed message.
+The error carries no cause, context or input.
+
+| Code | Meaning |
+| --- | --- |
+| `INVALID_POLICY` | Unsupported or malformed option or policy |
+| `INVALID_URL`, `CREDENTIALS`, `SCHEME`, `PORT`, `HOST` | The URL or a redirect target is rejected |
+| `ADDRESS` | The destination address is not permitted |
+| `DNS`, `CONNECTION`, `TLS` | Resolution, connection or certificate checks failed |
+| `REDIRECT`, `REDIRECT_LIMIT` | Unusable redirect or too many redirects |
+| `TIMEOUT`, `ABORTED` | The deadline expired or `signal` was set |
+| `RESPONSE_LIMIT`, `RESPONSE_ENCODING`, `RESPONSE_PROTOCOL` | The response is too large, uses an unsupported coding or is malformed |
+
+## Known differences
+
+The TypeScript package is the reference. Python is stricter in these cases:
+
+- Internationalized (`xn--`) labels are accepted only when they decode to Latin-1
+  letters, digits and hyphens. Other valid labels raise `HOST`
+  ([ADR 0012](https://github.com/agustinpobletec/safe-fetch-guard/blob/main/docs/decisions/0012-python-rejects-unverified-idn-labels.md)).
+- Bytes that have already arrived after a complete response, a bare line feed
+  before the status line, an empty chunk extension name, an `RTSP/` status line,
+  and interim responses or blank lines that exceed the 16 KiB header budget
+  raise `RESPONSE_PROTOCOL`.
+
+## Limits to plan for
+
+Name resolution runs in at most 16 concurrent workers per process. A lookup that
+the operating system never completes keeps its slot after the request has timed
+out, so slow or hostile DNS can delay other requests. Limit concurrency for
+untrusted URLs in your application.
+
+## Range policy
+
+IP literals and DNS answers use the range policy in
 [`_ip.py`](https://github.com/agustinpobletec/safe-fetch-guard/blob/main/packages/py/src/safe_fetch_guard/_ip.py).
 URL validation alone cannot constrain a later request made with a different
 client. Applications remain responsible for remote content, authorization, and

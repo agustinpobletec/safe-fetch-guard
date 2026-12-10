@@ -32,6 +32,7 @@ These are assertions from isolated tests and the CI matrix, not a proof against 
 - Transparent proxies, network address translation, service meshes, custom DNS64/NAT64 prefixes, public relays and environment-specific service routes can change effective reachability.
 - The default NAT64 policy cannot identify every operator-specific translation prefix. Configure documented prefixes and enforce egress restrictions for unknown routes.
 - The library does not provide application authentication, rate limiting, aggregate concurrency/memory budgets, response-content validation, or a WAF.
+- Resolver capacity is shared per process. Python runs at most 16 concurrent lookups, and a lookup the operating system never completes keeps its slot after the request times out; Node.js resolves on its shared libuv pool. Slow or hostile DNS can delay unrelated requests, so limit concurrency for untrusted URLs.
 - `validateUrl` performs no DNS or I/O; its result alone must not be used to authorize a later request through another client.
 
 The [full design](../docs/ai/THREAT_MODEL.md#residual-risks-and-exclusions), [API spec](ai/API_SPEC.md), and [threat model](ai/THREAT_MODEL.md) provide additional detail. The [security reporting policy](../SECURITY.md) describes scope and current reporting availability.

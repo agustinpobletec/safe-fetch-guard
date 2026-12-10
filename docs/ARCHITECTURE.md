@@ -15,7 +15,7 @@ The TypeScript package separates parsing and policy from DNS and transport so th
 | [`packages/ts/src/transport.ts`](../packages/ts/src/transport.ts) | Direct pinned HTTP/TLS connection, request headers, decoding, response bounds | [`transport.test.mjs`](../packages/ts/test/transport.test.mjs) |
 | [`packages/ts/src/fetch.ts`](../packages/ts/src/fetch.ts) | Coordinate validation, resolution, dialing, redirect hops, timeout and cancellation | [`fetch.test.mjs`](../packages/ts/test/fetch.test.mjs) |
 | [`packages/ts/src/version.ts`](../packages/ts/src/version.ts) | Package version used in the owned User-Agent header | [`transport.test.mjs`](../packages/ts/test/transport.test.mjs) |
-| [`fixtures/evasion/`](../fixtures/evasion/) | Language-neutral URL/address policy cases for TypeScript and the later Python port | [`fixtures.test.mjs`](../packages/ts/test/fixtures.test.mjs) |
+| [`fixtures/evasion/`](../fixtures/evasion/) | Language-neutral URL/address policy cases for TypeScript and the Python port | [`fixtures.test.mjs`](../packages/ts/test/fixtures.test.mjs) |
 | [`docs/examples/`](examples/README.md) | Standalone Express, Fastify and Next.js route-handler examples | [Syntax check](../scripts/check-docs) |
 
 ## `safeFetch` flow

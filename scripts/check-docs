@@ -18,6 +18,7 @@ DOCS = [
     ROOT / "CODE_OF_CONDUCT.md",
     ROOT / "CHANGELOG.md",
     ROOT / "SECURITY.md",
+    ROOT / "packages/py/README.md",
     *[path for path in (ROOT / "docs").rglob("*.md")],
     *[path for path in PACKAGE_DIR.rglob("*.md") if "node_modules" not in path.parts],
     *[path for path in (ROOT / ".github/ISSUE_TEMPLATE").rglob("*.md")],
@@ -77,6 +78,15 @@ def markdown_links(path, text):
             target_text = text if target == path else target.read_text(encoding="utf-8")
             if unquote(parsed.fragment) not in markdown_anchors(target_text):
                 yield raw
+
+
+def python_errors(text):
+    """Compile Python fences without running them; they would resolve real names."""
+    for block in re.findall(r"^```(?:python|py)[^\n]*\n(.*?)^```\s*$", text, re.MULTILINE | re.DOTALL):
+        try:
+            compile(block, "<fence>", "exec")
+        except SyntaxError as error:
+            yield f"line {error.lineno}: {error.msg}"
 
 
 def executable_snippets(text):
@@ -198,6 +208,8 @@ def main():
                         )
                 if package_name not in text:
                     errors.append(f"{relative}: scoped package name is missing")
+            for detail in python_errors(text):
+                errors.append(f"{relative}: Python code fence did not compile: {detail}")
             for snippet in executable_snippets(text):
                 executable_count += 1
                 node = shutil.which("node")
