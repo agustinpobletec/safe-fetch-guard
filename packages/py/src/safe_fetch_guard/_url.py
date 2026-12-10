@@ -2,13 +2,12 @@
 
 import re
 from dataclasses import dataclass
-from ipaddress import IPv4Address, IPv6Address
-from typing import Any
+from typing import Any, NamedTuple
 from urllib.parse import quote
 
 from ._errors import SafeFetchError
 from ._ip import (
-    MAPPED, Address, Prefix, _contains, embedded_ipv4, is_public,
+    MAPPED, Address, Prefix, _contains, embedded_ipv4, format_address, is_public,
     parse_address, parse_prefix, translation_prefixes,
 )
 
@@ -138,7 +137,17 @@ def _path(raw: str) -> str:
     return quote("/" + "/".join(result), safe="/!$&'()*+,-.:;=@[]%_|~")
 
 
-def validate_compiled(raw: str, policy: Policy) -> ValidatedUrl:
+class _Reference(NamedTuple):
+    scheme: str
+    host: str
+    bracketed: bool
+    address: Address | None
+    port: int | None
+    remainder: str
+
+
+def parse_reference(raw: str) -> _Reference:
+    """Apply every syntax rule of an absolute URL, but no policy."""
     if type(raw) is not str or not raw or re.search(r"[\s\\\x00-\x1f\x7f\ufeff\ud800-\udfff]", raw):
         raise SafeFetchError("INVALID_URL")
     match = re.match(r"([a-zA-Z][a-zA-Z0-9+.\-]*)://", raw)
@@ -174,9 +183,15 @@ def validate_compiled(raw: str, policy: Policy) -> ValidatedUrl:
         ):
             raise SafeFetchError("HOST")
     else:
-        host = str((IPv4Address if address.bits == 32 else IPv6Address)(address.value))
+        host = format_address(address)
+    return _Reference(scheme, host, bracketed, address,
+                      int(port_text) if m[2] else None, tail[len(authority):])
+
+
+def validate_compiled(raw: str, policy: Policy) -> ValidatedUrl:
+    scheme, host, bracketed, address, explicit, remainder = parse_reference(raw)
     default = 443 if scheme == "https" else 80
-    port = int(port_text) if m[2] else default
+    port = default if explicit is None else explicit
     if scheme not in policy.schemes:
         raise SafeFetchError("SCHEME")
     if port not in policy.ports[scheme]:
@@ -188,7 +203,7 @@ def validate_compiled(raw: str, policy: Policy) -> ValidatedUrl:
         raise SafeFetchError("HOST")
     if address and not address_allowed(address, policy):
         raise SafeFetchError("ADDRESS")
-    path, marker, query = tail[len(authority):].partition("?")
+    path, marker, query = remainder.partition("?")
     authority = f"[{host}]" if bracketed else host
     if port != default:
         authority += f":{port}"

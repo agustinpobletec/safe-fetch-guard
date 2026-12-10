@@ -44,5 +44,10 @@ MESSAGES = {
 class SafeFetchError(Exception):
     def __init__(self, code: ErrorCode, option: Literal["headers"] | None = None) -> None:
         self.code = code
+        self._option = option
         message = "The headers option is not supported." if option == "headers" else MESSAGES[code]
         super().__init__(message)
+
+    def __reduce__(self) -> tuple[type["SafeFetchError"], tuple[ErrorCode, Literal["headers"] | None]]:
+        # The default reduction would pass the message where the code is expected.
+        return type(self), (self.code, self._option)

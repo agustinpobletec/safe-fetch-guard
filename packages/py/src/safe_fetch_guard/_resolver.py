@@ -7,7 +7,7 @@ from threading import BoundedSemaphore, Event, Thread
 from typing import cast
 
 from ._errors import SafeFetchError
-from ._ip import Address
+from ._ip import Address, format_address
 from ._url import Policy, ValidatedUrl, address_allowed
 
 Lookup = Callable[[str], Sequence[tuple[str, int]]]
@@ -70,7 +70,7 @@ def resolve_peers(target: ValidatedUrl, policy: Policy, lookup: Lookup, remainin
             raise SafeFetchError("DNS")
         address = Address(32 if family == 4 else 128, int(ip))
         if address_allowed(address, policy):
-            peers[str(ip)] = None
+            peers[format_address(address)] = None
         else:
             denied = True
     if not peers or (denied and policy.mixed_dns_answers == "reject"):

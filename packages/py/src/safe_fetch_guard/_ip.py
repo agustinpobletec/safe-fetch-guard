@@ -146,3 +146,22 @@ def embedded_ipv4(address: Address, prefix: Prefix) -> Address | None:
     high = (address.value >> 64) & ((1 << high_bits) - 1)
     low = (address.value >> suffix_bits) & ((1 << low_bits) - 1)
     return Address(32, (high << low_bits) | low)
+
+
+def format_address(address: Address) -> str:
+    """Write an address as the reference does, independent of the CPython release."""
+    if address.bits == 32:
+        return ".".join(str(address.value >> shift & 255) for shift in (24, 16, 8, 0))
+    words = [address.value >> shift & 0xFFFF for shift in range(112, -1, -16)]
+    start, length, index = 0, 1, 0
+    while index < 8:
+        end = index
+        while end < 8 and not words[end]:
+            end += 1
+        if end - index > length:
+            start, length = index, end - index
+        index = end + 1
+    text = [f"{word:x}" for word in words]
+    if length == 1:
+        return ":".join(text)
+    return ":".join(text[:start]) + "::" + ":".join(text[start + length:])

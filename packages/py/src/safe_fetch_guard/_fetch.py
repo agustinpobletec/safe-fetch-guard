@@ -12,7 +12,7 @@ from ._errors import SafeFetchError
 from ._options import RequestConfiguration, snapshot_options
 from ._resolver import Lookup, Remaining, native_lookup, resolve_peers
 from ._transport import DialFailure, Response
-from ._url import Policy, ValidatedUrl, compile_policy, validate_compiled
+from ._url import Policy, ValidatedUrl, compile_policy, parse_reference, validate_compiled
 
 Request = Callable[[ValidatedUrl, str, RequestConfiguration, Remaining], Response | str]
 
@@ -96,7 +96,8 @@ def _follow(
             if hop == config.max_redirects:
                 raise SafeFetchError("REDIRECT_LIMIT")
             following = _redirect(result, target)
-            if target.scheme == "https" and following.lower().startswith("http://"):
+            # The target must be well formed before the downgrade decision.
+            if target.scheme == "https" and parse_reference(following).scheme == "http":
                 raise SafeFetchError("REDIRECT")
             target = validate_compiled(following, policy)
             break
