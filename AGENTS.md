@@ -1,39 +1,58 @@
 # safe-fetch-guard
 
-Protect applications that fetch user-supplied URLs against SSRF.
-Deliver a zero-runtime-dependency TypeScript library for ESM and CJS.
-Port the same semantics to Python and earn adoption through verified security and useful integrations.
+Defensive SSRF library: a zero-runtime-dependency TypeScript package (ESM + CJS, Node 22/24/26) and a Python parity port (CPython >=3.11). TypeScript under `packages/ts` is the reference; Python under `packages/py` must match it. Unpublished (0.x).
 
 ## Working agreement
 
-- Write code, comments, fixtures, and documentation in English. Communicate with the owner in Spanish.
-- Defensive work only. Use documented public vectors to check rejection and regression behavior in isolated tests. Scanners and offensive tools are prohibited.
-- Never inflate stars, downloads, forks, issues, PRs, or dependent counts through fake accounts, artificial traffic, or filler contributions.
-- Keep runtime dependencies at zero. Optional Python adapters use caller-installed transports. Minimize and pin development dependencies.
-- Ask about material ambiguities before assuming. Correct mistakes in earlier plans and notify the owner. Support security and compatibility claims with tests or references. Label proposals as provisional.
-- Record significant design decisions in numbered ADRs under `docs/decisions/` with alternatives, rationale, consequences, and status.
+- Write code, comments, fixtures and docs in English; use Conventional Commits. Communicate with the owner in Spanish.
+- Defensive only: use public documented vectors in isolated offline tests. No scanners, live probes, or fixture-supplied destinations.
+- Keep runtime dependencies at zero in both packages; keep dev dependencies few and pinned (TypeScript lockfile is committed).
+- Never fabricate adoption metrics (stars, downloads, forks, issues, PRs, dependents).
+- Support security and compatibility claims with tests or cited evidence; label proposals provisional; ask about material ambiguities.
+- Record significant decisions as numbered ADRs in `docs/decisions/` (use the next free number, check collisions, keep `INDEX.md` ordered).
 
-## Commands from repository root
+## Commands (from repository root)
 
-| Operation | Command |
+| Purpose | Command |
 | --- | --- |
-| Environment setup | `python scripts/bootstrap` |
-| Context validation | `python scripts/check-context` |
-| Available checks | `python scripts/check-all` |
-| Package setup / lint / test / build | TBD in Phase 2 |
+| Setup | `python scripts/bootstrap` (checks toolchain, runs `npm ci` in `packages/ts`) |
+| Full gate | `python scripts/check-all` |
+| Context / agent env | `python scripts/check-context` |
+| Docs, links, snippets | `python scripts/check-docs` |
+| Regenerate Copilot files | `python scripts/sync-agent-env --write` |
 
-GitHub CLI or the GitHub connector is optional. Local checks require neither. Obtain explicit approval before pushing, publishing, or contacting external contributors on the owner's behalf.
+`check-all` runs context + TypeScript lint/build/test/pack + cross-language fixture parity + docs. It does **not** run Python unit, lint, type or coverage checks. Run package commands from `packages/ts` after `npm ci`.
+
+| TypeScript (in `packages/ts`) | Command |
+| --- | --- |
+| Lint / build | `npm run lint` / `npm run build` |
+| All tests (builds first, enforces coverage gates) | `npm test` |
+| One suite | `npm run test:policy` (or `test:options`, `test:resolver`, `test:transport`) |
+| One file | `npm run build; node --test test/<name>.test.mjs` |
+| Packaged-archive consumer check | `npm run verify:pack` |
+
+Python (`packages/py`, Phase 6, not wired into `check-all`): install pinned dev tools from `packages/py/requirements-dev.txt`, then run `python -m ruff check packages/py/src packages/py/tests`, `python -m mypy` in `packages/py`, `python -m unittest discover -s packages/py/tests`, and use `scripts/check-parity`, `scripts/check-python-coverage <coverage.json>` and `scripts/verify-python-pack`.
+
+## Gotchas
+
+- LF line endings (`.gitattributes`), 2-space indent (4 for Python), final newline, no trailing whitespace. Windows checkouts must not introduce CRLF.
+- `.github/copilot-instructions.md`, `.github/instructions/`, `.github/skills/` and `.github/agents/` are generated. Edit canonical `.agents/skills/` and `.codex/agents/`, then run `sync-agent-env --write`; `check-context` fails on drift.
+- Adding or removing a skill/role also requires updating the `SKILLS`/`ROLES` lists in `scripts/check-context` and `REQUIRED_SKILLS`/`REQUIRED_AGENTS` in `scripts/sync-agent-env`.
+- Root `AGENTS.md` must stay under 150 lines; each skill `SKILL.md` needs YAML `name` (matching its directory) and `description`.
+- The TypeScript public package API is exactly `safeFetch`, `validateUrl`, `SafeFetchError` plus types. Python exposes `safe_fetch`, `validate_url`, `SafeFetchError` plus optional `safe_fetch_guard.adapters.requests` and `safe_fetch_guard.adapters.httpx` modules. `validateUrl` is pure (no DNS/network); `safeFetch` owns DNS + transport. Tests inject DNS/transport through internal `runFetch` because `safeFetch` uses real DNS.
+- Shared corpus lives in `fixtures/evasion/*.json` and is consumed by both languages; change an expected outcome only with a reviewed ADR and never connect to a fixture-provided destination.
+- Do not push, publish, merge or contact external contributors without explicit owner approval. Work one authorized phase at a time.
 
 ## Phase and handoff protocol
 
-1. Read STATE and ROADMAP, confirm the authorized phase and read the applicable directory instructions. Work on one phase at a time.
-2. Work directly on small, single-owner changes. Delegate independent bounded tasks or independent review when requested. Use at most three concurrent agent threads. Give each agent a phase, objective, allowed paths, evidence, acceptance criteria, and any dependencies.
-3. Agents return changed paths, checks and results, unresolved risks, and next owner. Assign disjoint writable paths. The coordinating agent integrates handoffs, records them in STATE, and updates STATE after each task, including read-only reviews.
-4. At phase exit apply DEFINITION_OF_DONE, summarize delivered work and remaining limitations, update STATE, and ask exactly “¿Pasamos a la siguiente fase?” Wait for explicit confirmation.
+1. Read `docs/ai/STATE.md`, `ROADMAP.md`, and the applicable directory `AGENTS.md`; confirm the authorized phase. One phase at a time.
+2. Make small single-owner changes directly. Delegate bounded independent tasks or reviews when requested; at most three concurrent agent threads. Give each agent phase, objective, allowed paths, evidence, acceptance criteria and dependencies.
+3. Agents return changed paths, checks and results, unresolved risks and next owner. Assign disjoint writable paths. The coordinator integrates handoffs and updates STATE after each task, including read-only reviews.
+4. At phase exit apply `DEFINITION_OF_DONE.md`, summarize delivered work and remaining limitations, update STATE, then ask exactly “¿Pasamos a la siguiente fase?” and wait for explicit confirmation.
 
 ## Routing
 
-All documents below are under `docs/ai/`. Use the directory-level AGENTS.md for package, fixture, and GitHub-specific rules.
+All documents below are under `docs/ai/`. Use the directory-level `AGENTS.md` for package, fixture and GitHub-specific rules.
 
 | Task | Read | Skill |
 | --- | --- | --- |

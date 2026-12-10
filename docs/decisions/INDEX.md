@@ -12,3 +12,4 @@ Each record names its status, date, owner, decision, alternatives considered, se
 - [0006 Release authorization and private-repository gates](0006-release-authorization-and-private-repository-gates.md) (accepted for Phase 4 preparation; publication remains unauthorized)
 - [0007 Scoped npm package name](0007-scoped-npm-package-name.md) (accepted)
 - [0008 Syntax-check standalone framework examples](0008-isolated-integration-examples.md) (accepted)
+- [0009 Python core and optional requests/httpx adapters](0009-python-core-and-parity.md) (accepted for Phase 6)

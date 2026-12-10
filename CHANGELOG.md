@@ -7,6 +7,7 @@ All notable changes to this project will be documented here. This changelog foll
 ### Added
 
 - User, integration, and contributor documentation for the TypeScript package.
+- Unpublished Python 3.11+ standard-library port with shared-fixture parity and optional `requests` and `httpx` adapters.
 
 ## [0.1.0] - Unreleased
 

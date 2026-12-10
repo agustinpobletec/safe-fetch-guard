@@ -116,7 +116,7 @@ Use it when an application must fetch a user-controlled URL and needs a small No
 
 ## Project status
 
-Version 0.1.0 is not published. This is a pre-1.0 project, so public APIs and policy defaults may change. The Python port is planned for Phase 6 and is not included in this package.
+Version 0.1.0 is not published. This is a pre-1.0 project, so public APIs and policy defaults may change. The TypeScript package is the reference implementation. The Python parity package under [`packages/py`](packages/py/README.md) targets CPython 3.11+ with optional `requests` and `httpx` adapters; it is also unpublished.
 
 - [FAQ](docs/FAQ.md)
 - [Security model](docs/SECURITY_MODEL.md)
