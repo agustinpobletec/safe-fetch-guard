@@ -1,0 +1,109 @@
+"""Cancellation and the deadline are observed while a socket stage is blocked."""
+
+import selectors
+import socket
+import threading
+import time
+import unittest
+from unittest.mock import patch
+
+from http_fixture import loopback
+from safe_fetch_guard._errors import SafeFetchError
+from safe_fetch_guard._fetch import run_fetch
+from safe_fetch_guard._transport import request_peer
+from test_transport import target
+
+
+def _never_ready(self: object, timeout: float | None = None) -> list[object]:
+    time.sleep(timeout or 0)
+    return []
+
+
+class Cancellation(unittest.TestCase):
+    def run_cancelled(self, port: int, scheme: str = "http") -> None:
+        signal = threading.Event()
+        timer = threading.Timer(0.2, signal.set)
+        url = target(port, scheme=scheme).href
+        timer.start()
+        started = time.monotonic()
+        try:
+            with self.assertRaises(SafeFetchError) as caught:
+                run_fetch(url, {"signal": signal, "timeout_ms": 4000, "policy": {
+                    "allowed_ports": {scheme: [port]},
+                }}, lambda name: [("93.184.216.34", 4)],
+                    lambda approved, _, config, remaining: request_peer(
+                        approved, "127.0.0.1", config, remaining))
+        finally:
+            timer.cancel()
+        self.assertEqual(caught.exception.code, "ABORTED")
+        self.assertLess(time.monotonic() - started, 2)
+
+    def stalled(self, prefix: bytes, scheme: str = "http") -> None:
+        closed = threading.Event()
+
+        def stall(connection: socket.socket) -> None:
+            connection.sendall(prefix)
+            try:
+                while connection.recv(4096):
+                    pass
+            except ConnectionError:
+                pass
+            closed.set()
+
+        if scheme == "http":
+            with loopback([stall]) as port:
+                self.run_cancelled(port)
+                self.assertTrue(closed.wait(2), "client socket was left open")
+            return
+        # A silent TLS peer never sends a request terminator, so serve it by hand.
+        with socket.socket() as listener:
+            listener.bind(("127.0.0.1", 0))
+            listener.listen()
+            listener.settimeout(4)
+
+            def serve() -> None:
+                connection, _ = listener.accept()
+                with connection:
+                    connection.settimeout(3)
+                    stall(connection)
+
+            worker = threading.Thread(target=serve, daemon=True)
+            worker.start()
+            self.run_cancelled(listener.getsockname()[1], scheme)
+            self.assertTrue(closed.wait(2), "client socket was left open")
+            worker.join(5)
+
+    def test_response_read(self) -> None:
+        self.stalled(b"")
+        self.stalled(b"HTTP/1.1 200 OK\r\nContent-Length: 5\r\n\r\nab")
+
+    def test_tls_handshake(self) -> None:
+        self.stalled(b"", "https")
+
+    def test_connect(self) -> None:
+        # The dial itself is doubled: loopback cannot stall a connect.
+        with patch("socket.socket.connect", side_effect=BlockingIOError), \
+                patch.object(selectors.DefaultSelector, "select", _never_ready):
+            self.run_cancelled(9)
+
+    def test_send(self) -> None:
+        with socket.socket() as listener:
+            listener.bind(("127.0.0.1", 0))
+            listener.listen()
+            real = selectors.DefaultSelector.select
+            blocked = threading.Event()
+
+            def select(self: selectors.BaseSelector, timeout: float | None = None) -> object:
+                return _never_ready(self, timeout) if blocked.is_set() else real(self, timeout)
+
+            def send(self: socket.socket, data: bytes) -> int:
+                blocked.set()
+                raise BlockingIOError
+
+            with patch("socket.socket.send", send), \
+                    patch.object(selectors.DefaultSelector, "select", select):
+                self.run_cancelled(listener.getsockname()[1])
+
+
+if __name__ == "__main__":
+    unittest.main()
