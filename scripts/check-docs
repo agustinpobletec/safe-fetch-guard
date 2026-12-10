@@ -123,6 +123,30 @@ def readme_default(text, option):
     return int(match.group(1).replace(",", ""))
 
 
+def declared_version(path, pattern):
+    match = re.search(pattern, path.read_text(encoding="utf-8"), re.MULTILINE)
+    return match.group(1) if match else None
+
+
+def version_errors(package, lock):
+    """Every place that states the release version must agree."""
+    expected = package["version"]
+    found = {
+        "packages/ts/package-lock.json": lock.get("version"),
+        "packages/ts/package-lock.json root package": lock["packages"][""].get("version"),
+        "packages/ts/src/version.ts": declared_version(
+            PACKAGE_DIR / "src/version.ts", r"packageVersion = '([^']+)'"),
+        "packages/py/pyproject.toml": declared_version(
+            ROOT / "packages/py/pyproject.toml", r'^version = "([^"]+)"'),
+    }
+    errors = [f"{name} version {value} differs from package.json {expected}"
+              for name, value in found.items() if value != expected]
+    changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+    if f"## [{expected}]" not in changelog:
+        errors.append(f"CHANGELOG.md has no section for version {expected}")
+    return errors
+
+
 def main():
     errors = []
     package = json.loads((PACKAGE_DIR / "package.json").read_text(encoding="utf-8"))
@@ -132,6 +156,8 @@ def main():
         errors.append("packages/ts/package-lock.json does not match package.json name")
     if package.get("dependencies") or package.get("optionalDependencies"):
         errors.append("the published TypeScript package has a runtime dependency")
+
+    errors.extend(version_errors(package, lock))
 
     options_source = (PACKAGE_DIR / "src/options.ts").read_text(encoding="utf-8")
     defaults = {
