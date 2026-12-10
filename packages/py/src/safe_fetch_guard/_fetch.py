@@ -8,7 +8,7 @@ from dataclasses import replace
 from time import monotonic
 from urllib.parse import urlsplit
 
-from ._errors import SafeFetchError
+from ._errors import SafeFetchError, redacted
 from ._options import RequestConfiguration, snapshot_options
 from ._resolver import Lookup, Remaining, native_lookup, resolve_peers
 from ._transport import DialFailure, Response
@@ -35,6 +35,7 @@ def _redirect(location: str, base: ValidatedUrl) -> str:
     return origin + parts.path.rpartition("/")[0] + "/" + location
 
 
+@redacted
 def run_fetch(
     input: str,
     options: object,

@@ -1,4 +1,6 @@
-from typing import Literal
+from collections.abc import Callable
+from functools import wraps
+from typing import Literal, ParamSpec, TypeVar
 
 ErrorCode = Literal[
     "INVALID_POLICY",
@@ -51,3 +53,24 @@ class SafeFetchError(Exception):
     def __reduce__(self) -> tuple[type["SafeFetchError"], tuple[ErrorCode, Literal["headers"] | None]]:
         # The default reduction would pass the message where the code is expected.
         return type(self), (self.code, self._option)
+
+
+_P = ParamSpec("_P")
+_R = TypeVar("_R")
+
+
+def redacted(function: Callable[_P, _R]) -> Callable[_P, _R]:
+    """Raise a fresh error from a public entry point, carrying only its code.
+
+    The original keeps causes, contexts and frames whose locals can hold the
+    peer address, DNS answers or response bytes.
+    """
+    @wraps(function)
+    def wrapper(*args: _P.args, **kwargs: _P.kwargs) -> _R:
+        try:
+            return function(*args, **kwargs)
+        except SafeFetchError as error:
+            code, option = error.code, error._option
+        raise SafeFetchError(code, option)
+
+    return wrapper

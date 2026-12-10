@@ -7,9 +7,11 @@ from random import Random
 import unittest
 from unittest.mock import patch
 
+from http_fixture import loopback
 from safe_fetch_guard import SafeFetchError, validate_url
 from safe_fetch_guard._fetch import run_fetch
 from safe_fetch_guard._ip import Address, format_address
+from test_transport import fetch
 
 
 class ParityGaps(unittest.TestCase):
@@ -44,6 +46,41 @@ class ParityGaps(unittest.TestCase):
                 run_fetch("https://8.8.8.8/", {}, lambda name: [],
                           lambda *args, target=location: target)
             self.assertEqual(caught.exception.code, code)
+
+    def test_two_trailing_dots_are_a_host_error_before_url_syntax(self) -> None:
+        for url in ("http://>..", "http://a<b..", 'http://^">..'):
+            with self.subTest(url=url), self.assertRaises(SafeFetchError) as caught:
+                validate_url(url)
+            self.assertEqual(caught.exception.code, "HOST")
+
+    def test_a_padded_address_beyond_the_length_limit_is_a_host_error(self) -> None:
+        for url, code in (("http://0x" + "0" * 260 + "1/", "HOST"),
+                          ("http://" + "9" * 300 + "/", "INVALID_URL")):
+            with self.subTest(url=url[:20]), self.assertRaises(SafeFetchError) as caught:
+                validate_url(url)
+            self.assertEqual(caught.exception.code, code)
+
+    def test_interim_responses_follow_the_reference_connection_rules(self) -> None:
+        ok = b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok"
+        for line, fields in (
+            (b"HTTP/1.1", b"Connection: close\r\n"),
+            (b"HTTP/1.1", b"Proxy-Connection: close\r\n"),
+            (b"HTTP/1.1", b"Content-Length: 1\r\nContent-Length: 1\r\n"),
+            (b"HTTP/1.1", b"Content-Length: x\r\n"),
+            (b"HTTP/1.0", b""),
+            (b"HTTP/0.9", b""),
+            (b"HTTP/2.0", b""),
+        ):
+            wire = line + b" 103 Early\r\n" + fields + b"\r\n" + ok
+            with self.subTest(wire=wire), loopback([wire]) as port:
+                with self.assertRaises(SafeFetchError) as caught:
+                    fetch(port)
+                self.assertEqual(caught.exception.code, "RESPONSE_PROTOCOL")
+        wire = b"HTTP/1.0 103 Early\r\nConnection: keep-alive\r\n\r\n" + ok
+        with loopback([wire]) as port:
+            response = fetch(port)
+            assert not isinstance(response, str)
+            self.assertEqual(response.body, b"ok")
 
 
 if __name__ == "__main__":

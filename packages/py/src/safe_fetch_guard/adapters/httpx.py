@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from .._errors import SafeFetchError
+from .._errors import SafeFetchError, redacted
 from .._fetch import safe_fetch
 from .._options import snapshot_options
 from .._url import validate_url
@@ -13,6 +13,7 @@ if TYPE_CHECKING:
     import httpx
 
 
+@redacted
 def safe_fetch_httpx(url: str, **options: object) -> httpx.Response:
     """Fetch through safe_fetch and adapt the result without client networking.
 

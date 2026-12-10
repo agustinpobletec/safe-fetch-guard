@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from typing import Any, NamedTuple
 from urllib.parse import quote
 
-from ._errors import SafeFetchError
+from ._errors import SafeFetchError, redacted
 from ._ip import (
     MAPPED, Address, Prefix, _contains, embedded_ipv4, format_address, is_public,
     parse_address, parse_prefix, translation_prefixes,
@@ -166,6 +166,8 @@ def parse_reference(raw: str) -> _Reference:
     host = m[1].lower()
     # A WHATWG URL parser fails on these before any name or policy check.
     port_text = (m[2] or "").lstrip("0") or "0"
+    if not host.startswith("[") and host.endswith(".."):
+        raise SafeFetchError("HOST")
     if len(port_text) > 5 or int(port_text) > 65535 or any(c in "<>^|" for c in host):
         raise SafeFetchError("INVALID_URL")
     bracketed = host.startswith("[")
@@ -177,6 +179,11 @@ def parse_reference(raw: str) -> _Reference:
         raise SafeFetchError("INVALID_URL")
     if address is None:
         if _numeric_tail(host):
+            # Zero padding can push a valid address past the host length limit.
+            squeezed = ".".join(re.sub(r"^(0x|0)0+(?=[0-9a-f])", r"\1", part)
+                                for part in host.split("."))
+            if len(host) > 253 and parse_address(squeezed) is not None:
+                raise SafeFetchError("HOST")
             raise SafeFetchError("INVALID_URL")
         if not _dns(host) or host.endswith(".localhost") or any(
             not _stable_label(label) for label in host.split(".")
@@ -215,5 +222,6 @@ def validate_compiled(raw: str, policy: Policy) -> ValidatedUrl:
 _DEFAULT_POLICY = object()
 
 
+@redacted
 def validate_url(input: str, policy: object = _DEFAULT_POLICY) -> ValidatedUrl:
     return validate_compiled(input, compile_policy({} if policy is _DEFAULT_POLICY else policy))

@@ -229,9 +229,23 @@ def _read_head(stream: _Stream) -> _Head:
         if status == 101 or not 100 <= status <= 599:
             raise SafeFetchError("RESPONSE_PROTOCOL")
         fields, budget = _fields(stream, budget)
+        head = _Head(status, (match[2] or b"").decode("latin-1").strip(_OWS), tuple(fields))
         if status >= 200:
-            reason = (match[2] or b"").decode("latin-1").strip(_OWS)
-            return _Head(status, reason, tuple(fields))
+            return head
+        _check_interim(line[:8], head)
+
+
+def _check_interim(version: bytes, head: _Head) -> None:
+    """An interim response must be well framed and leave the connection reusable."""
+    # A coding the final body could not use is harmless on a response without one.
+    if not head.values("transfer-encoding") or head.values("content-length"):
+        _framing(head)
+    options = {token.strip(_OWS).lower()
+               for name in ("connection", "proxy-connection")
+               for field in head.values(name) for token in field.split(",")}
+    reusable = ("close" not in options) if version == b"HTTP/1.1" else ("keep-alive" in options)
+    if not reusable:
+        raise SafeFetchError("RESPONSE_PROTOCOL")
 
 
 def _chunked(stream: _Stream) -> Iterator[bytes]:
