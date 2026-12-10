@@ -13,13 +13,15 @@ HANGUP = (BrokenPipeError, ConnectionAbortedError, ConnectionResetError)
 
 @contextmanager
 def loopback(responses: list[Response], requests: list[bytes] | None = None,
-             strict: bool = False) -> Iterator[int]:
+             strict: bool = False, expect_request: bool = True) -> Iterator[int]:
     """Serve one scripted response per connection.
 
     A server error only ends the script, since many tests provoke one. With strict, leaving the
     block normally also requires every response to have been served, with no error other than
-    the client hanging up while one was being sent. Without it a server that failed before
-    answering looks like a peer that broke the protocol.
+    the client hanging up while one was being sent, and, unless expect_request is false, a
+    complete request head on every connection. Without it a server that failed before
+    answering looks like a peer that broke the protocol. It does not show how much of a
+    response the client read.
     """
     listener = socket.socket()
     listener.bind(("127.0.0.1", 0))
@@ -40,6 +42,8 @@ def loopback(responses: list[Response], requests: list[bytes] | None = None,
                         if not chunk:
                             break
                         received.extend(chunk)
+                    if strict and expect_request and b"\r\n\r\n" not in received:
+                        raise OSError("no complete request head was received")
                     if requests is not None:
                         requests.append(bytes(received))
                     if callable(response):

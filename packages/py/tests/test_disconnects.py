@@ -60,7 +60,8 @@ class Disconnects(unittest.TestCase):
     def test_send_failure_is_a_protocol_error(self) -> None:
         # The peer answers correctly, so only the injected failure can produce the error.
         # Strict: a peer left waiting for the request would give up and cause the same code.
-        with loopback([OK + b"Content-Length: 0\r\n\r\n"], strict=True) as port, \
+        with loopback([OK + b"Content-Length: 0\r\n\r\n"], strict=True,
+                      expect_request=False) as port, \
                 patch("socket.socket.send", side_effect=ConnectionResetError) as send:
             self.assert_code("RESPONSE_PROTOCOL", port)
         send.assert_called()

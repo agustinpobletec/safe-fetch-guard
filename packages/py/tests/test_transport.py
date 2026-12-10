@@ -127,10 +127,14 @@ class Transport(unittest.TestCase):
             self.assertEqual(caught.exception.code, "REDIRECT")
 
     def test_content_length_validation(self) -> None:
-        for headers in (b"Content-Length: nope\r\n", b"Content-Length: 2\r\nContent-Length: 2\r\n",
-                        b"Transfer-Encoding: chunked\r\nContent-Length: 2\r\n",
-                        b"Transfer-Encoding: identity\r\n"):
-            wire = b"HTTP/1.1 200 OK\r\n" + headers + b"\r\nok"
+        chunked = b"2\r\nok\r\n0\r\n\r\n"
+        for headers, body in (
+            (b"Content-Length: nope\r\n", b"ok"),
+            (b"Content-Length: 2\r\nContent-Length: 2\r\n", b"ok"),
+            (b"Transfer-Encoding: chunked\r\nContent-Length: 2\r\n", chunked),
+            (b"Transfer-Encoding: identity\r\n", b"ok"),
+        ):
+            wire = b"HTTP/1.1 200 OK\r\n" + headers + b"\r\n" + body
             with self.subTest(headers=headers), loopback([wire], strict=True) as port, \
                     self.assertRaises(SafeFetchError) as caught:
                 fetch(port)
