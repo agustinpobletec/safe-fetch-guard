@@ -434,7 +434,94 @@ test("aborting while buffering a response closes the pinned connection", async (
   } finally { await stop(server); }
 });
 
-test("truncated compressed responses fail as protocol errors", async () => {
+// Serves raw bytes on loopback; each part is written separately, then the peer closes.
+async function wire(parts, check, method = "GET", maximum = 1000) {
+  const sockets = new Set();
+  const server = net.createServer(socket => {
+    sockets.add(socket);
+    socket.on("error", () => {});
+    socket.once("data", async () => {
+      for (const part of parts) {
+        socket.write(part);
+        await new Promise(resolve => setTimeout(resolve, 15));
+      }
+      socket.end();
+    });
+  });
+  const port = await start(server);
+  try {
+    await check(requestPeer(new URL(`http://fixture.example:${port}/`), peer, method, maximum,
+      AbortSignal.timeout(3000)));
+  } finally {
+    for (const socket of sockets) socket.destroy();
+    await new Promise(resolve => server.close(resolve));
+  }
+}
+
+const rejectsWith = code => pending => assert.rejects(pending, {code});
+const head = (...fields) => ["HTTP/1.1 200 OK", ...fields, "Connection: close", "", ""].join("\r\n");
+const encoded = (coding, ...body) => [
+  head(`Content-Encoding: ${coding}`, `Content-Length: ${Buffer.concat(body).length}`), ...body,
+];
+
+for (const [label, statusLine] of [
+  ["600", "HTTP/1.1 600 X"], ["999", "HTTP/1.1 999 X"], ["099", "HTTP/1.1 099 X"],
+  ["101 without upgrade", "HTTP/1.1 101 Switching Protocols"], ["control bytes in reason", "HTTP/1.1 200 O\u0001K"],
+]) {
+  test(`status line ${label} is a protocol error`, async () => {
+    await wire([`${statusLine}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n`], rejectsWith("RESPONSE_PROTOCOL"));
+  });
+}
+
+const codings = {gzip: gzipSync, deflate: deflateSync, br: brotliCompressSync};
+for (const [coding, encode] of Object.entries(codings)) {
+  const body = encode(Buffer.from("hi"));
+  test(`${coding}: surplus bytes after the stream are rejected`, async () => {
+    for (const surplus of [Buffer.alloc(10, 7), Buffer.alloc(200000, 7), Buffer.alloc(10), Buffer.from("extra")]) {
+      await wire(encoded(coding, Buffer.concat([body, surplus])), rejectsWith("RESPONSE_ENCODING"));
+      await wire(encoded(coding, body, surplus), rejectsWith("RESPONSE_ENCODING"));
+    }
+  });
+
+  test(`${coding}: corrupt, truncated and empty streams are encoding errors`, async () => {
+    for (const bad of [Buffer.alloc(20, 7), body.subarray(0, -3), Buffer.alloc(0)]) {
+      await wire(encoded(coding, bad), rejectsWith("RESPONSE_ENCODING"));
+    }
+  });
+
+  test(`${coding}: a disconnect inside the stream is a protocol error, not a timeout`, async () => {
+    const half = body.subarray(0, body.length - 3);
+    for (const parts of [
+      [head(`Content-Encoding: ${coding}`, `Content-Length: ${body.length}`), half],
+      [head(`Content-Encoding: ${coding}`, "Transfer-Encoding: chunked"),
+        `${half.length.toString(16)}\r\n`, half, "\r\n"],
+      [head(`Content-Encoding: ${coding}`, `Content-Length: ${body.length + 5}`), body],
+    ]) await wire(parts, rejectsWith("RESPONSE_PROTOCOL"));
+  });
+
+  test(`${coding}: a stream split across writes and chunks still decodes`, async () => {
+    await wire([head(`Content-Encoding: ${coding}`, "Transfer-Encoding: chunked"),
+      `${body.length.toString(16)}\r\n`, body, "\r\n", "0\r\n\r\n"],
+    async pending => assert.equal(await (await pending).response.text(), "hi"));
+  });
+}
+
+test("concatenated gzip members stay supported", async () => {
+  const member = gzipSync(Buffer.from("hi"));
+  for (const body of [[Buffer.concat([member, member])], [member, member]]) {
+    await wire(encoded("gzip", ...body), async pending => assert.equal(await (await pending).response.text(), "hihi"));
+  }
+});
+
+test("headers beyond Node's default count cap are not dropped", async () => {
+  const filler = "a:\r\n".repeat(2000);
+  const respond = (status, tail) => [`HTTP/1.1 ${status}\r\n${filler}${tail}Content-Length: 0\r\n\r\n`];
+  await wire(respond("200 OK", "Content-Encoding: zstd\r\n"), rejectsWith("RESPONSE_ENCODING"));
+  await wire(["HTTP/1.1 302 Found\r\nLocation: /one\r\n" + filler + "Location: /two\r\nContent-Length: 0\r\n\r\n"],
+    rejectsWith("REDIRECT"));
+});
+
+test("truncated compressed responses are encoding errors", async () => {
   const compressed = gzipSync(Buffer.alloc(256, 65)).subarray(0, -4);
   const server = http.createServer((_req, res) => {
     res.writeHead(200, {"content-encoding":"gzip"});
@@ -444,7 +531,7 @@ test("truncated compressed responses fail as protocol errors", async () => {
   try {
     await assert.rejects(
       requestPeer(new URL(`http://fixture.example:${port}`), peer, "GET", 512, signal()),
-      {code:"RESPONSE_PROTOCOL"},
+      {code:"RESPONSE_ENCODING"},
     );
   } finally { await stop(server); }
 });

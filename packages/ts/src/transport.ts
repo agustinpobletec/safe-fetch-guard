@@ -1,6 +1,7 @@
 import * as http from 'node:http';
 import * as https from 'node:https';
 import {isIP} from 'node:net';
+import {finished} from 'node:stream/promises';
 import {TLSSocket} from 'node:tls';
 import {
   createBrotliDecompress, createGunzip, createInflate,
@@ -119,11 +120,21 @@ async function readResponseBody(
   }
 
   const decoder = makeDecoder(coding);
-  const body = decoder ? message.pipe(decoder) : message;
+  let encodedLength = 0;
+  if (decoder) {
+    // pipe() does not forward a premature close, which would leave the decoder waiting.
+    const interrupted = () => {
+      if (!message.complete) decoder.destroy(new SafeFetchError('RESPONSE_PROTOCOL'));
+    };
+    message.once('error', interrupted);
+    message.once('close', interrupted);
+    message.on('data', (chunk: Buffer) => { encodedLength += chunk.length; });
+    message.pipe(decoder);
+  }
   const chunks: Buffer[] = [];
   let length = 0;
   try {
-    for await (const chunk of body) {
+    for await (const chunk of decoder ?? message) {
       if (signal.aborted) throw abortError(signal);
       const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
       if (buffer.length > maximum - length) throw new SafeFetchError('RESPONSE_LIMIT');
@@ -133,12 +144,25 @@ async function readResponseBody(
   } catch (error) {
     if (signal.aborted) throw abortError(signal);
     if (error instanceof SafeFetchError) throw error;
-    throw new SafeFetchError('RESPONSE_PROTOCOL');
+    throw new SafeFetchError(decoder ? 'RESPONSE_ENCODING' : 'RESPONSE_PROTOCOL');
   } finally {
     decoder?.destroy();
   }
 
+  if (decoder) {
+    // Inflate and Brotli stop at the end of their stream and ignore the rest; read the
+    // whole message before comparing what arrived with what the decoder consumed.
+    message.unpipe(decoder);
+    message.resume();
+    try {
+      await finished(message);
+    } catch {
+      if (signal.aborted) throw abortError(signal);
+      throw new SafeFetchError('RESPONSE_PROTOCOL');
+    }
+  }
   if (!message.complete) throw new SafeFetchError('RESPONSE_PROTOCOL');
+  if (decoder && decoder.bytesWritten !== encodedLength) throw new SafeFetchError('RESPONSE_ENCODING');
   const buffer = new ArrayBuffer(length);
   const bytes = new Uint8Array(buffer);
   let offset = 0;
@@ -250,6 +274,9 @@ export function requestPeer(
       return;
     }
 
+    // Node silently drops headers past its count cap; the byte cap above is the only limit.
+    request.maxHeadersCount = 0;
+
     request.on('socket', socket => {
       socket.once('connect', () => { tcpConnected = true; });
       if (socket instanceof TLSSocket) {
@@ -269,7 +296,9 @@ export function requestPeer(
       void (async () => {
         if (signal.aborted) throw abortError(signal);
         const status = message.statusCode;
-        if (status === undefined) throw new SafeFetchError('RESPONSE_PROTOCOL');
+        if (status === undefined || status < 200 || status > 599) {
+          throw new SafeFetchError('RESPONSE_PROTOCOL');
+        }
         if (REDIRECT_STATUSES.has(status)) {
           const location = redirectLocation(message);
           message.destroy();
@@ -280,12 +309,17 @@ export function requestPeer(
         const coding = responseCoding(message);
         const body = await readResponseBody(message, method, coding, maximum, signal);
         if (signal.aborted) throw abortError(signal);
-        const safeHeaders = responseHeaders(message, coding);
-        const response = new Response(body, {
-          status,
-          statusText: message.statusMessage ?? '',
-          headers: safeHeaders,
-        });
+        let response: Response;
+        try {
+          response = new Response(body, {
+            status,
+            statusText: message.statusMessage ?? '',
+            headers: responseHeaders(message, coding),
+          });
+        } catch {
+          // Values the parser tolerates but the Fetch API does not, such as controls in the reason.
+          throw new SafeFetchError('RESPONSE_PROTOCOL');
+        }
         succeed({response});
       })().catch(error => {
         const failure = error instanceof SafeFetchError
