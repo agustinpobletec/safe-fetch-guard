@@ -13,8 +13,10 @@ The owner's principal plan defines these gates. Run one approved phase at a time
 | 7. Release and community | Deliver verifiable artifacts and onboard genuine contributors | Approved packages, signed release evidence, announcement drafts and scoped issues | Owner authorizes publication and published outputs are verified |
 | 8. Maintenance | Sustain trust and compatibility | Triage cadence, dependency reviews, regression reports and adoption measurements | Each maintenance cycle records completed actions, open risks and next review |
 
+Detailed criteria for Phases 7 and 8 are in [PHASE_7_8_ACCEPTANCE.md](PHASE_7_8_ACCEPTANCE.md).
+
 At every exit, record delivered artifacts and verification in STATE.md, then ask the owner for explicit confirmation before advancing.
 
 v1.x candidate: allowlisted request headers (Accept, Accept-Language and validated User-Agent). Requires its own ADR and security review.
 
-Maintenance task: evaluate TypeScript 7 compatibility, including a reviewed tsconfig migration for the removed `moduleResolution=node10` option (TS5108), before removing the Dependabot major-version ignore. Do not combine this evaluation with the documentation phase.
+Done: TypeScript 7 compatibility was reviewed and adopted; see [ADR 0010](../decisions/0010-typescript-7-toolchain.md).
