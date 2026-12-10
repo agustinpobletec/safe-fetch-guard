@@ -648,9 +648,32 @@ test("only HTTP status lines are accepted, so no other protocol can hide a final
 });
 
 test("a head padded with whitespace past the raw limit is a protocol error", async () => {
-  await wire([`HTTP/1.1 200 OK\r\nX:${" ".repeat(70_000)}a\r\nContent-Length: 0\r\n\r\n`],
+  await wire([`HTTP/1.1 200 OK\r\nX:${" ".repeat(140_000)}a\r\nContent-Length: 0\r\n\r\n`],
     rejectsWith("RESPONSE_PROTOCOL"));
   await wire([`HTTP/1.1 200 OK\r\nX:${" ".repeat(20_000)}a\r\nContent-Length: 2\r\n\r\nok`],
+    async pending => assert.equal(await (await pending).response.text(), "ok"));
+});
+
+test("a lenient parser enabled for the process does not apply to library requests", async () => {
+  const script = `
+    import net from "node:net";
+    import { requestPeer } from ${JSON.stringify(new URL("../dist/esm/transport.js", import.meta.url).href)};
+    const server = net.createServer(socket => socket.once("data",
+      () => socket.end("HTTP/1.1 200 OK\\nTransfer-Encoding: chunked\\t\\n\\n5\\r\\nhel")));
+    await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
+    try {
+      await requestPeer(new URL("http://fixture.example:" + server.address().port + "/"), "127.0.0.1", "GET", 1024,
+        AbortSignal.timeout(3000));
+      console.log("accepted");
+    } catch (error) { console.log(error.code); }
+    server.close();`;
+  const { stdout } = await promisify(execFile)(process.execPath,
+    ["--insecure-http-parser", "--input-type=module", "-e", script]);
+  assert.equal(stdout.trim(), "RESPONSE_PROTOCOL");
+});
+
+test("many tiny headers within the parser's own limit are accepted", async () => {
+  await wire([`HTTP/1.1 200 OK\r\n${"a: \r\n".repeat(16_000)}Content-Length: 2\r\n\r\nok`],
     async pending => assert.equal(await (await pending).response.text(), "ok"));
 });
 

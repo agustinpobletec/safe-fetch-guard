@@ -23,7 +23,7 @@ Both languages apply these rules.
 - Dial failures stay `CONNECTION` and handshake failures stay `TLS`.
 - A policy value that `validateUrl` rejects is also rejected by `safeFetch`.
 
-A `Transfer-Encoding` of `chunked` followed by a tab is also `RESPONSE_PROTOCOL` in both. Node trims the tab from the header it exposes, but its parser has already framed the body until close, so the reference inspects the raw response head. That inspection also refuses any status line other than `HTTP/x.y`, which covers the `RTSP` and `ICE` lines Node accepts, and a head larger than 64 KiB on the wire, because Node's limit does not count whitespace padding.
+A `Transfer-Encoding` of `chunked` followed by a tab is also `RESPONSE_PROTOCOL` in both. Node trims the tab from the header it exposes, but its parser has already framed the body until close, so the reference inspects the raw response head. That inspection also refuses any status line other than `HTTP/x.y`, which covers the `RTSP` and `ICE` lines Node accepts, and a head larger than 128 KiB on the wire, because Node's limit does not count whitespace padding. The transport also keeps Node's strict parser even when the process enables the lenient one.
 
 ## Alternatives considered
 

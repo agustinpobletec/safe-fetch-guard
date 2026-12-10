@@ -66,7 +66,7 @@ function classifyRequestError(
 const TABBED_CODING = /\r\ntransfer-encoding:[^\r\n]*[^\t \r\n] *\t[\t ]*\r\n/i;
 const STATUS_LINE = /^HTTP\/\d\.\d ([1-9])\d\d[ \r]/;
 // Node's own limit does not count whitespace padding, so the raw head needs a bound of its own.
-const RAW_HEAD_LIMIT = 4 * HEADER_LIMIT;
+const RAW_HEAD_LIMIT = 8 * HEADER_LIMIT;
 
 // Node hides two things about a head: it accepts RTSP and ICE status lines, and it trims a
 // trailing tab after its parser has refused to read the value as chunked, framing the body until
@@ -312,6 +312,8 @@ export function requestPeer(
       headers,
       setHost: false,
       maxHeaderSize: HEADER_LIMIT,
+      // A process-wide --insecure-http-parser must not relax the framing this transport relies on.
+      insecureHTTPParser: false,
     };
 
     try {

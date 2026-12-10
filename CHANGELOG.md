@@ -17,6 +17,7 @@ All notable changes to this project will be documented here. This changelog foll
 
 ### Fixed
 
+- A process started with `--insecure-http-parser` no longer relaxes response parsing in the library.
 - `RTSP` and `ICE` status lines are refused, and a response head padded with whitespace can no longer grow without bound.
 - A `Transfer-Encoding` of `chunked` followed by a tab or a non-breaking space returned undecoded chunk framing as the body and reported truncated responses as successful.
 - Python error tracebacks could still hold the caller's URL and options.
