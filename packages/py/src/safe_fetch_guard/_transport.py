@@ -9,6 +9,7 @@ import zlib
 from collections.abc import Callable, Iterator
 from contextlib import ExitStack
 from dataclasses import dataclass
+from typing import Any, cast
 from urllib.parse import urlsplit
 
 from ._errors import SafeFetchError
@@ -22,6 +23,7 @@ class Response:
     reason: str
     headers: tuple[tuple[str, str], ...]
     body: bytes | None
+    url: str = ""
 
 
 class DialFailure(Exception):
@@ -66,7 +68,7 @@ class _Reader(io.RawIOBase):
     def readable(self) -> bool:
         return True
 
-    def readinto(self, buffer: bytearray) -> int:
+    def readinto(self, buffer: Any) -> int:
         self.sock.settimeout(self.remaining())
         return self.sock.recv_into(buffer)
 
@@ -74,11 +76,12 @@ class _Reader(io.RawIOBase):
 class _Buffer(io.BufferedReader):
     header_budget: int | None = 16384
 
-    def readline(self, size: int = -1) -> bytes:
+    def readline(self, size: int | None = -1) -> bytes:
         if self.header_budget is None:
             return super().readline(size)
         maximum = self.header_budget + 1
-        line = super().readline(min(size, maximum) if size >= 0 else maximum)
+        requested = -1 if size is None else size
+        line = super().readline(min(requested, maximum) if requested >= 0 else maximum)
         self.header_budget -= len(line)
         if self.header_budget < 0:
             raise SafeFetchError("RESPONSE_PROTOCOL")
@@ -126,7 +129,9 @@ def request_peer(target: ValidatedUrl, peer: str, config: RequestConfiguration,
         sock.settimeout(remaining())
         sock.sendall(request.encode("ascii"))
         reader = stack.enter_context(_Buffer(_Reader(sock, remaining)))
-        response = stack.enter_context(http.client.HTTPResponse(_Input(reader), method=config.method))
+        response = stack.enter_context(
+            http.client.HTTPResponse(cast("socket.socket", _Input(reader)), method=config.method)
+        )
         try:
             response.begin()
             if response.headers.defects:

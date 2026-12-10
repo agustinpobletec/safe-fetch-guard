@@ -4,6 +4,7 @@ from collections.abc import Callable, Sequence
 from ipaddress import IPv4Address, IPv6Address
 from socket import AF_INET, AF_INET6, SOCK_STREAM, getaddrinfo
 from threading import BoundedSemaphore, Event, Thread
+from typing import cast
 
 from ._errors import SafeFetchError
 from ._ip import Address
@@ -17,7 +18,9 @@ _slots = BoundedSemaphore(16)
 def native_lookup(name: str) -> list[tuple[str, int]]:
     answers = []
     for family, _, _, _, sockaddr in getaddrinfo(name, None, type=SOCK_STREAM):
-        if family not in (AF_INET, AF_INET6) or (family == AF_INET6 and sockaddr[3]):
+        if family not in (AF_INET, AF_INET6):
+            raise SafeFetchError("DNS")
+        if family == AF_INET6 and cast(tuple[str, int, int, int], sockaddr)[3]:
             raise SafeFetchError("DNS")
         answers.append((str(sockaddr[0]), 4 if family == AF_INET else 6))
     return answers

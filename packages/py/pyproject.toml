@@ -30,6 +30,10 @@ Repository = "https://github.com/agustinpobletec/safe-fetch-guard"
 Issues = "https://github.com/agustinpobletec/safe-fetch-guard/issues"
 Security = "https://github.com/agustinpobletec/safe-fetch-guard/blob/main/SECURITY.md"
 
+[project.optional-dependencies]
+requests = ["requests>=2.31,<3"]
+httpx = ["httpx>=0.27,<1"]
+
 [tool.flit.module]
 name = "safe_fetch_guard"
 

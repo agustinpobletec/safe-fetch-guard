@@ -4,17 +4,15 @@ from __future__ import annotations
 
 import re
 from collections.abc import Callable
+from dataclasses import replace
 from time import monotonic
-from typing import TYPE_CHECKING
 from urllib.parse import urlsplit
 
 from ._errors import SafeFetchError
 from ._options import RequestConfiguration, snapshot_options
 from ._resolver import Lookup, Remaining, native_lookup, resolve_peers
+from ._transport import DialFailure, Response
 from ._url import ValidatedUrl, compile_policy, validate_compiled
-
-if TYPE_CHECKING:
-    from ._transport import Response
 
 
 def _redirect(location: str, base: ValidatedUrl) -> str:
@@ -67,7 +65,6 @@ def run_fetch(
                 remaining()
                 if isinstance(error, SafeFetchError):
                     raise
-                from ._transport import DialFailure
                 if isinstance(error, DialFailure):
                     continue
                 failure = True
@@ -77,7 +74,7 @@ def run_fetch(
                 raise SafeFetchError("CONNECTION")
             remaining()
             if not isinstance(result, str):
-                return result
+                return result if result.url else replace(result, url=target.href)
             if not result:
                 raise SafeFetchError("REDIRECT")
             if hop == config.max_redirects:

@@ -93,7 +93,7 @@ def compile_policy(value: object) -> Policy:
     schemes = _items(obj.get("allowed_schemes", ("http", "https")), str)
     if any(s not in ("http", "https") for s in schemes):
         raise SafeFetchError("INVALID_POLICY")
-    ports = {"http": (80,), "https": (443,)}
+    ports: dict[str, tuple[int, ...]] = {"http": (80,), "https": (443,)}
     for scheme, items in _keys(obj.get("allowed_ports", {}), ("http", "https")).items():
         numbers = _items(items, int)
         if any(not 1 <= n <= 65535 for n in numbers):
