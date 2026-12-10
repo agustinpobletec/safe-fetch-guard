@@ -8,6 +8,7 @@
   "files": [
     "src/errors.ts",
     "src/version.ts",
-    "src/transport.ts"
+    "src/transport.ts",
+    "src/fetch.ts"
   ]
 }
