@@ -21,9 +21,9 @@ from safe_fetch_guard.adapters.requests import safe_fetch_requests
 
 CERTS = Path(__file__).resolve().parents[3] / "packages/ts/test/certs"
 REAL_CONNECT = _transport._connect
+REAL_SOCKET_CONNECT = socket.socket.connect
 OK = b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok"
 PUBLIC = "93.184.216.34"
-# Called through the module so that a patched binding in an adapter is what runs.
 ENTRY_POINTS: tuple[tuple[str, Callable[..., object]], ...] = (
     ("core", safe_fetch), ("requests", safe_fetch_requests), ("httpx", safe_fetch_httpx))
 
@@ -60,11 +60,19 @@ class Network:
         raise OSError("name resolution inside the transport")
 
 
+def loopback_only(sock: socket.socket, address: tuple[str, int]) -> None:
+    """Keeps a regression that dials around the replaced seam off the network."""
+    if not address[0].startswith("127."):
+        raise AssertionError(f"non-loopback connect to {address[0]}")
+    REAL_SOCKET_CONNECT(sock, address)
+
+
 @contextmanager
 def routed(port: int, **answers: str) -> Iterator[Network]:
     network = Network(port, {f"{name}.example": address for name, address in answers.items()})
     with patch("safe_fetch_guard._fetch.native_lookup", network.lookup), \
             patch("safe_fetch_guard._transport._connect", network.connect), \
+            patch("socket.socket.connect", loopback_only), \
             patch("socket.getaddrinfo", network.resolve), \
             patch("socket.gethostbyname", network.resolve):
         yield network
@@ -121,6 +129,21 @@ class EntryPoints(unittest.TestCase):
             ("file:///etc/passwd", "SCHEME", {}),
             ("http://b.example/", "HOST", {"policy": {"denylist": {"hosts": ["b.example"]}}}),
         )
+        # The same targets two hops further on: a rule must not lapse after the first.
+        deeper: tuple[tuple[str, str, dict[str, object]], ...] = (
+            ("http://private.example/", "ADDRESS", {}),
+            ("http://c.example/", "HOST", {"policy": {"denylist": {"hosts": ["c.example"]}}}),
+        )
+        for name, entry in ENTRY_POINTS:
+            for location, expected, options in deeper:
+                wires: list[bytes | Callable[[socket.socket], None]] = [
+                    redirect("http://b.example/"), redirect("/again"), redirect(location)]
+                with self.subTest(entry=name, third_hop=location), loopback(wires) as port, \
+                        routed(port, a=PUBLIC, b="1.1.1.1", c="8.8.8.8",
+                               private="127.0.0.1") as network:
+                    self.assertEqual(self.code(entry, "http://a.example/", **options), expected)
+                    self.assertEqual(network.dials, [(PUBLIC, 80), ("1.1.1.1", 80),
+                                                     ("1.1.1.1", 80)])
         for name, entry in ENTRY_POINTS:
             for location, expected, options in cases:
                 with self.subTest(entry=name, location=location), \
@@ -132,16 +155,22 @@ class EntryPoints(unittest.TestCase):
 
     def test_each_hop_is_resolved_and_pinned_again(self) -> None:
         for name, entry in ENTRY_POINTS:
-            with self.subTest(name), loopback([redirect("http://b.example/x"), OK]) as port, \
+            requests: list[bytes] = []
+            with self.subTest(name), \
+                    loopback([redirect("http://b.example/x"), OK], requests) as port, \
                     routed(port, a=PUBLIC, b="1.1.1.1") as network:
                 self.assertEqual(body(entry("http://a.example/")), b"ok")
                 self.assertEqual(network.lookups, ["a.example.", "b.example."])
                 self.assertEqual(network.dials, [(PUBLIC, 80), ("1.1.1.1", 80)])
+                self.assertTrue(requests[1].startswith(b"GET /x HTTP/1.1\r\n"), requests[1])
+                self.assertIn(b"\r\nHost: b.example\r\n", requests[1])
 
     def test_proxy_variables_are_ignored(self) -> None:
         proxy = "http://127.0.0.2:9"
         names = ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY")
         environment = {name: proxy for name in (*names, *(n.lower() for n in names))}
+        # An exclusion list inherited from the machine could hide a honoured proxy.
+        environment.update(NO_PROXY="", no_proxy="")
         for name, entry in ENTRY_POINTS:
             requests: list[bytes] = []
             with self.subTest(name), patch.dict("os.environ", environment), \
@@ -161,7 +190,7 @@ class EntryPoints(unittest.TestCase):
 
 
 class EntryPointsTLS(unittest.TestCase):
-    def exchange(self, entry: Callable[..., object], url: str, address: str,
+    def exchange(self, entry: Callable[..., object], url: str,
                  trust: bool = True) -> tuple[object, list[str | None]]:
         server_context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         server_context.load_cert_chain(CERTS / "loopback.crt", CERTS / "loopback.key.pem")
@@ -197,9 +226,17 @@ class EntryPointsTLS(unittest.TestCase):
         worker = threading.Thread(target=serve, daemon=True)
         worker.start()
         try:
-            with routed(listener.getsockname()[1], fixture=address, wrong=address), \
+            with routed(listener.getsockname()[1], fixture=PUBLIC, wrong=PUBLIC) as network, \
+                    patch.dict("os.environ", {"HTTPS_PROXY": "http://127.0.0.2:9",
+                                              "https_proxy": "http://127.0.0.2:9",
+                                              "NO_PROXY": "", "no_proxy": ""}), \
                     patch("ssl.create_default_context", return_value=client_context):
-                return entry(url), names
+                try:
+                    return entry(url), names
+                finally:
+                    host = url.split("/")[2]
+                    expected = host if host[0].isdigit() else PUBLIC
+                    self.assertEqual((network.dials, network.resolutions), ([(expected, 443)], []))
         finally:
             worker.join(5)
             listener.close()
@@ -207,7 +244,7 @@ class EntryPointsTLS(unittest.TestCase):
     def test_identity_and_trust_hold_through_every_entry_point(self) -> None:
         for name, entry in ENTRY_POINTS:
             with self.subTest(entry=name):
-                response, names = self.exchange(entry, "https://fixture.example/", PUBLIC)
+                response, names = self.exchange(entry, "https://fixture.example/")
                 self.assertEqual((body(response), names), (b"ok", ["fixture.example"]))
             for url, trust in (("https://wrong.example/", True),
                                ("https://fixture.example/", False),
@@ -215,7 +252,7 @@ class EntryPointsTLS(unittest.TestCase):
                                ("https://8.8.8.8/", True)):
                 with self.subTest(entry=name, url=url, trust=trust):
                     with self.assertRaises(SafeFetchError) as caught:
-                        self.exchange(entry, url, PUBLIC, trust)
+                        self.exchange(entry, url, trust)
                     self.assertEqual(caught.exception.code, "TLS")
 
 
@@ -233,6 +270,9 @@ class CoreBoundaries(unittest.TestCase):
     def test_hop_by_hop_headers_are_removed(self) -> None:
         names = ("connection", "keep-alive", "proxy-authenticate", "proxy-authorization", "te",
                  "trailer", "upgrade")
+        chunked = b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n0\r\n\r\n"
+        with loopback([chunked]) as port, routed(port, a=PUBLIC):
+            self.assertEqual(safe_fetch("http://a.example/").headers, ())
         fields = b"".join(name.encode() + b": x\r\n" for name in names)
         wire = b"HTTP/1.1 200 OK\r\n" + fields + b"X-Kept: 1\r\nContent-Length: 0\r\n\r\n"
         with loopback([wire]) as port, routed(port, a=PUBLIC):
@@ -243,15 +283,18 @@ class CoreBoundaries(unittest.TestCase):
         release = threading.Event()
         dialed: list[str] = []
 
+        entered: list[str] = []
+
         def lookup(name: str) -> list[tuple[str, int]]:
-            release.wait(0.3)
+            entered.append(name)
+            release.wait(2)
             return [(PUBLIC, 4)]
 
         with self.assertRaises(SafeFetchError) as caught:
-            run_fetch("http://a.example/", {"timeout_ms": 20}, lookup,
+            run_fetch("http://a.example/", {"timeout_ms": 200}, lookup,
                       lambda target, peer, config, remaining: dialed.append(peer) or "")
         release.set()
-        self.assertEqual((caught.exception.code, dialed), ("TIMEOUT", []))
+        self.assertEqual((caught.exception.code, entered, dialed), ("TIMEOUT", ["a.example."], []))
 
 
 if __name__ == "__main__":
