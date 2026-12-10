@@ -4,7 +4,7 @@ Last updated: 2026-12-10
 
 ## Current phase
 
-Phases 1–5 are complete on `main` (`0ea6ee1`). Phase 6 closure tests passed all 11 hosted CI jobs on `phase-6-integrate` at `4327070`. The branch awaits the owner's merge decision. See [CI results](https://github.com/agustinpobletec/safe-fetch-guard/actions/runs/48492943250) and [closure evidence](PHASE_6_CLOSURE.md).
+Phase 7 (release preparation), entered on 2026-12-10. Phases 1–6 are complete: `main` and `origin/phase-6-integrate` were both at `4327070` when `git ls-remote` was read that day. Commits after `4327070` are local to `phase-6-integrate` and have not run in hosted CI. See [Phase 6 closure and Phase 7 entry](#phase-6-closure-and-phase-7-entry-2026-12-10).
 
 ## Completed tasks
 
@@ -313,3 +313,13 @@ Phase 5 merged into main in commit 0ea6ee13d2b4dbb0c5b3fd3a3049fb17ba95ebe2. [Ma
 - The authorized push advanced `phase-6-integrate` to `432707073938acd8bd2b781e9984b3c20d9580ee`. All 11 jobs passed. The matrix covered Node 22, 24 and 26 on Ubuntu and Node 26 on Windows, plus Python 3.10–3.15 on Ubuntu and 3.15 on Windows. [Closure run](https://github.com/agustinpobletec/safe-fetch-guard/actions/runs/48492943250)
 - The Node 22 log showed 191 passing tests in each coverage pass and archive verification. Python 3.12 on Ubuntu passed 133 tests, parity and isolated installations of the wheel and sdist. Coverage was 99.41% of lines and 98.43% of branches. The release workflows were outside this run.
 - Local follow-up `ae3310d` strengthens two CI-06 tests. The full 133-test Python suite, focused Ruff check and wheel and sdist verification passed locally on Windows with CPython 3.12.10. This follow-up remains local. CI-06 stays open for the remaining weaknesses in the closure report.
+
+## Phase 6 closure and Phase 7 entry (2026-12-10)
+
+- **Authorization.** The owner wrote (Spanish, quoted): "si se cumplen sus criterios, iniciar y avanzar la Fase 7 sin esperar otro mensaje mío. Esta instrucción autoriza expresamente el cambio de fase." Phase 8, push, merge, tags, publication, visibility and GitHub changes are not authorized.
+- **Exit criterion met** (shared fixtures, package installation, adapter transport checks). Hosted: [run 48492943250](https://github.com/agustinpobletec/safe-fetch-guard/actions/runs/48492943250) on `4327070`, 11 of 11, as recorded in `84141fb` and not read by this session. Local on a copy of `84141fb` (Windows, CPython 3.12.10): 133 tests, Ruff, strict mypy, 99.41% lines and 98.43% branches, wheel and sdist verification, 20 of 20 injected faults detected.
+- **How `main` moved.** `4327070` descends from the previous `main` (`0ea6ee1`) through 77 commits with no merge commit, so it was a fast-forward. The first Phase 7 criterion asks for a merge commit; recorded as a deviation for the owner to accept.
+- **Not observed.** [CI run on `main`](https://github.com/agustinpobletec/safe-fetch-guard/actions/runs/48493331998): the repository is private (the unauthenticated API answers 404), no `gh` is installed and the browser extension was not connected. Its result is pending with the owner. It is evidence for the Phase 7 criterion, not for the Phase 6 exit.
+- **After the closure, local only.** `230848f` makes `check-docs` cover every release version literal. `2258895` strengthens CI-06 tests. `acc092e` fixes CL-09. `1751947` fixes the npm publish step of `release.yml`: npm 11.21.3 reads `release-assets/<name>.tgz` as a GitHub repository, reproduced offline with its own parser, and `check-docs` now requires the `./` path. The workflow has never run. `main` still has the old step.
+- **Verification of those commits (local only).** `check-all` passed (TypeScript tests, coverage gates, archive consumers, parity of 42 fixtures, 7 options and 17 errors, documentation). Python: 135 tests in five consecutive runs, Ruff, strict mypy, 99.42% lines and 98.43% branches.
+
