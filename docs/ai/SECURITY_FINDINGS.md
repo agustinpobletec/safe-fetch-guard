@@ -107,8 +107,8 @@ Findings from the Phase 6 reviews. Severity is the one assigned by the verifier 
 | CI-04 | medium | On Node 22 a hostile signal member broke the request or lost a later abort | Poll the platform state | 2f9a7a8 | `AbortSignal.any reads caller members` | — | Fixed (Node 22 run pending) | CI review |
 | CI-05 | low | A send failure test passed without the injected failure | Valid peer response and call assertion | ef69ac7 | `test_send_failure_is_a_protocol_error` | — | Fixed | CI review |
 | CI-06 | low | Other Python tests and the loopback fixture can hide a missing behaviour | None yet | — | — | — | Open | — |
-| CI-07 | medium | The new cancellation test passed without the polling backstop | Abort with the request in flight; checked by removing the poll | — | `AbortSignal.any reads caller members` | — | Fixed | Not independently reviewed |
-| CI-08 | low | The reworked parity loop would ignore missing reference outcomes | Strict zip | — | `check-parity` | — | Fixed | Not independently reviewed |
+| CI-07 | medium | The new cancellation test passed without the polling backstop | Abort with the request in flight; checked by removing the poll | d5a2267 | `AbortSignal.any reads caller members` | — | Fixed | Not independently reviewed |
+| CI-08 | low | The reworked parity loop would ignore missing reference outcomes | Strict zip | d5a2267 | `check-parity` | — | Fixed | Not independently reviewed |
 
 ## Totals
 
