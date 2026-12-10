@@ -4,7 +4,6 @@ import hashlib
 import importlib.metadata
 import os
 from pathlib import Path
-import re
 import shutil
 import subprocess
 import sys
@@ -28,10 +27,13 @@ def run(*args: str, cwd: Path, env: dict[str, str] | None = None) -> None:
 
 def source_files() -> dict[str, bytes]:
     files = {}
-    for path in (PACKAGE / "src" / NAME).iterdir():
-        if path.name in ("__init__.py", "py.typed") or re.fullmatch(r"_[a-z][a-z_0-9]*\.py", path.name):
-            files[f"{NAME}/{path.name}"] = path.read_bytes().replace(b"\r\n", b"\n")
-    if not {f"{NAME}/__init__.py", f"{NAME}/py.typed"} <= files.keys():
+    for path in (PACKAGE / "src" / NAME).rglob("*"):
+        if "__pycache__" in path.parts or not path.is_file():
+            continue
+        relative = path.relative_to(PACKAGE / "src").as_posix()
+        if path.name == "py.typed" or path.suffix == ".py":
+            files[relative] = path.read_bytes().replace(b"\r\n", b"\n")
+    if f"{NAME}/__init__.py" not in files or f"{NAME}/py.typed" not in files:
         raise ValueError("Package initializer or typing marker missing")
     return files
 
@@ -105,8 +107,14 @@ def main() -> None:
                 "from safe_fetch_guard import validate_url,safe_fetch,SafeFetchError;"
                 "from importlib.metadata import distribution;"
                 "from importlib.resources import files;"
-                "assert not distribution('safe-fetch-guard').requires;"
+                "from importlib.util import find_spec;"
+                "requires=distribution('safe-fetch-guard').requires or [];"
+                "assert all('extra ==' in item for item in requires), requires;"
+                "assert {item.split(';')[1].strip() for item in requires} == "
+                "{'extra == \"requests\"', 'extra == \"httpx\"'}, requires;"
                 "assert files('safe_fetch_guard').joinpath('py.typed').is_file();"
+                "assert find_spec('safe_fetch_guard.adapters.requests');"
+                "assert find_spec('safe_fetch_guard.adapters.httpx');"
                 "assert validate_url('https://example.org/');"
                 "assert callable(safe_fetch) and issubclass(SafeFetchError, Exception)",
                 cwd=working)

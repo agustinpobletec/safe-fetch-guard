@@ -1,0 +1,54 @@
+"""Enforce independent line and branch thresholds on all runtime source files."""
+
+import json
+from pathlib import Path
+import sys
+
+
+def check(label: str, summary: dict[str, int]) -> bool:
+    passed = True
+    for metric, covered_key, total_key in (
+        ("lines", "covered_lines", "num_statements"),
+        ("branches", "covered_branches", "num_branches"),
+    ):
+        total = summary[total_key]
+        covered = summary[covered_key]
+        if not total:
+            raise ValueError(f"{label} has no measurable {metric}")
+        print(f"{label} {metric}: {covered}/{total} ({100 * covered / total:.2f}%)")
+        passed &= 100 * covered >= 95 * total
+    return passed
+
+
+def main() -> int:
+    report = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
+    if not report["meta"]["branch_coverage"]:
+        raise ValueError("Branch measurement required")
+    source = Path(__file__).resolve().parents[1] / "packages/py/src/safe_fetch_guard"
+    expected = {
+        path.relative_to(source).as_posix()
+        for path in source.rglob("*.py")
+        if "__pycache__" not in path.parts
+    }
+    files: dict[str, dict] = {}
+    for name, entry in report["files"].items():
+        normalized = name.replace("\\", "/")
+        matches = [key for key in expected if normalized.endswith("safe_fetch_guard/" + key)]
+        if len(matches) != 1:
+            raise ValueError(f"Reported source module cannot be mapped: {name}")
+        key = matches[0]
+        if key in files:
+            raise ValueError(f"Duplicate reported module: {key}")
+        files[key] = entry
+    if set(files) != expected:
+        raise ValueError("Reported source modules differ from package source")
+    for data in report["files"].values():
+        if data["excluded_lines"]:
+            raise ValueError("Excluded lines are not allowed")
+    package_pass = check("Package", report["totals"])
+    transport_pass = check("Transport", files["_transport.py"]["summary"])
+    return 0 if package_pass and transport_pass else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run repository context validation and TypeScript package checks."""
+"""Run repository context validation, TypeScript package checks and fixture parity."""
 
 import os
 import subprocess
@@ -25,6 +25,7 @@ CHECKS = {
     "context": ([sys.executable, str(ROOT / "scripts/check-context")], "."),
     "lint": (npm_script("lint"), "packages/ts"),
     "build": (npm_script("build"), "packages/ts"),
+    "parity": ([sys.executable, str(ROOT / "scripts/check-parity")], "."),
     "test": (npm_script("test"), "packages/ts"),
     "pack": (npm_script("verify:pack"), "packages/ts"),
     "documentation": ([sys.executable, str(ROOT / "scripts/check-docs")], "."),

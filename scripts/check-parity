@@ -1,0 +1,86 @@
+"""Compare both real implementations exclusively through isolated fixture doubles."""
+
+import json
+import subprocess
+import sys
+from dataclasses import asdict
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "packages/py/src"))
+
+from safe_fetch_guard import SafeFetchError, validate_url
+from safe_fetch_guard._errors import MESSAGES
+from safe_fetch_guard._fetch import run_fetch
+from safe_fetch_guard._options import OPTION_NAMES, snapshot_options
+from safe_fetch_guard._transport import Response
+
+# ADR 0009 permits capability differences, never a different outcome for a shared fixture.
+ALLOWED_FIXTURE_DIVERGENCES = {}
+
+
+def python_row(case):
+    names, requests = [], []
+    scenario = case.get("scenario", {})
+
+    def lookup(name):
+        names.append(name)
+        return [(host, 6 if ":" in host else 4) for host in scenario.get("resolverAnswers", ["8.8.8.8"])]
+
+    def request(target, peer, config, remaining):
+        requests.append({"href": target.href, "peer": peer})
+        return Response(scenario.get("responseStatus", 200), "", (), b"")
+
+    try:
+        validation = {"decision": "allow", "href": validate_url(case["input"]).href}
+    except SafeFetchError as error:
+        validation = {"decision": "deny", "code": error.code}
+    try:
+        fetch = {"decision": "allow", "status": run_fetch(case["input"], {}, lookup, request).status}
+    except SafeFetchError as error:
+        fetch = {"decision": "deny", "code": error.code}
+    stage = None
+    if validation["decision"] == "deny":
+        stage = "pure"
+    elif fetch["decision"] == "deny":
+        stage = "offline-transport"
+    return dict(id=case["id"], expected=case["expected"], validation=validation, fetch=fetch,
+                stage=stage, names=names, requests=requests)
+
+
+def require_equal(actual, expected, label):
+    if actual != expected:
+        raise SystemExit(f"{label}: expected {expected!r}, observed {actual!r}")
+
+
+def main():
+    cases = [item for path in sorted((ROOT / "fixtures/evasion").glob("*.json"))
+             for item in json.loads(path.read_text(encoding="utf-8"))]
+    ids = [case["id"] for case in cases]
+    if not ids or len(set(ids)) != len(ids):
+        raise SystemExit("Empty corpus or duplicate fixture IDs")
+    ts = json.loads(subprocess.check_output(["node", str(ROOT / "scripts/parity-ts.mjs")], cwd=ROOT))
+    py = {"rows": [python_row(case) for case in cases], "defaults": asdict(snapshot_options({})),
+          "options": sorted(OPTION_NAMES), "errors": {code: str(SafeFetchError(code)) for code in MESSAGES}}
+    for key in ("defaults", "options", "errors"):
+        require_equal(py[key], ts[key], key)
+    for runtime in (ts, py):
+        require_equal([row["id"] for row in runtime["rows"]], ids, "IDs and order")
+        for case, row in zip(cases, runtime["rows"]):
+            observed = {key: value for key, value in row["fetch"].items() if key != "status"}
+            require_equal(observed, case["expected"], case["id"])
+            stage = case["stage"] if observed["decision"] == "deny" else None
+            require_equal(row["stage"], stage, case["id"] + " stage")
+            if observed["decision"] == "allow":
+                require_equal(row["fetch"]["status"], case.get("scenario", {}).get("responseStatus", 200),
+                              case["id"] + " response")
+            if stage == "pure":
+                require_equal([row["names"], row["requests"]], [[], []], case["id"] + " I/O")
+    for left, right in zip(ts["rows"], py["rows"]):
+        require_equal(right, ALLOWED_FIXTURE_DIVERGENCES.get(left["id"], left), left["id"] + " trace")
+    print(f"Parity passed for {len(ids)} fixtures, {len(py['options'])} options and {len(py['errors'])} errors.")
+    print(", ".join(ids))
+
+
+if __name__ == "__main__":
+    main()
