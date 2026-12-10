@@ -26,6 +26,8 @@ KNOWN_URL_DIVERGENCES = (
 )
 # Malformed labels that both implementations must keep rejecting.
 SHARED_URL_REJECTIONS = ("https://xn--.example/", "https://xn--abc-.example/")
+# ada 2.x (Node 22) validates ASCII ACE labels, so its URL parser rejects these first.
+OLDER_ADA_REJECTIONS = ("https://xn--a.example/", "https://xn--.example/")
 
 
 def python_row(case):
@@ -65,28 +67,27 @@ def require_equal(actual, expected, label):
 def check_known_divergences():
     """A change of outcome in either language must be reviewed, so both are asserted."""
     script = ('import {validateUrl} from "./packages/ts/dist/esm/index.js";'
-              'for (const url of process.argv.slice(1)) validateUrl(url);')
-    subprocess.check_call(["node", "--input-type=module", "-e", script, "--", *KNOWN_URL_DIVERGENCES], cwd=ROOT)
-    for url in KNOWN_URL_DIVERGENCES:
+              'console.log(JSON.stringify({node: process.versions.node, ada: process.versions.ada,'
+              ' outcomes: process.argv.slice(1).map(url => {'
+              ' try { validateUrl(url); return "allow" } catch (error) { return error.code } })}))')
+    urls = [*KNOWN_URL_DIVERGENCES, *SHARED_URL_REJECTIONS]
+    reference = json.loads(subprocess.check_output(
+        ["node", "--input-type=module", "-e", script, "--", *urls], cwd=ROOT, text=True))
+    ada_major = int(reference["ada"].split(".")[0])
+    mismatches = []
+    for url, observed in zip(urls, reference["outcomes"]):
+        expected = "allow" if url in KNOWN_URL_DIVERGENCES else "HOST"
+        if ada_major < 3 and url in OLDER_ADA_REJECTIONS:
+            expected = "INVALID_URL"
         try:
             validate_url(url)
-            observed = "allow"
+            port = "allow"
         except SafeFetchError as error:
-            observed = error.code
-        require_equal(observed, "HOST", f"known divergence {url}")
-    script = ('import {validateUrl} from "./packages/ts/dist/esm/index.js";'
-              'console.log(process.argv.slice(1).map(url => {'
-              ' try { validateUrl(url); return "allow" } catch (error) { return error.code } }).join())')
-    observed = subprocess.check_output(["node", "--input-type=module", "-e", script, "--", *SHARED_URL_REJECTIONS],
-                                       cwd=ROOT, text=True).strip()
-    require_equal(observed, ",".join(["HOST"] * len(SHARED_URL_REJECTIONS)), "reference rejections")
-    for url in SHARED_URL_REJECTIONS:
-        try:
-            validate_url(url)
-            observed = "allow"
-        except SafeFetchError as error:
-            observed = error.code
-        require_equal(observed, "HOST", f"shared rejection {url}")
+            port = error.code
+        if (observed, port) != (expected, "HOST"):
+            mismatches.append(f"{url}: reference {observed} (expected {expected}), Python {port}")
+    if mismatches:
+        raise AssertionError(f"Node {reference['node']}, ada {reference['ada']}:\n" + "\n".join(mismatches))
 
 
 def main():
