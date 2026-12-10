@@ -15,3 +15,4 @@ Each record names its status, date, owner, decision, alternatives considered, se
 - [0009 Python core and optional requests/httpx adapters](0009-python-core-and-parity.md) (accepted for Phase 6)
 - [0010 Compile with TypeScript 7](0010-typescript-7-toolchain.md) (accepted)
 - [0011 Parity rules tightened after the adversarial review](0011-parity-tightening-after-review.md) (accepted)
+- [0012 Python rejects internationalized labels it cannot verify](0012-python-rejects-unverified-idn-labels.md) (accepted)

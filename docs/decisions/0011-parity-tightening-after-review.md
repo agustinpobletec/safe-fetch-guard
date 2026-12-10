@@ -30,7 +30,8 @@ Both languages apply these rules.
 
 ## Known divergences left open
 
-- Python rejects ASCII `xn--` labels that TypeScript accepts. It fails closed. Changing it needs an equivalent IDNA check and its own decision.
+- Python rejects ASCII `xn--` labels that TypeScript accepts. It fails closed; see [ADR 0012](0012-python-rejects-unverified-idn-labels.md).
+- Python rejects, and TypeScript accepts, surplus bytes that have already arrived after a complete response, a bare line feed before the status line, an empty chunk extension name and an `RTSP/` status line.
 - Python rejects Brotli ([ADR 0009](0009-python-core-and-parity.md)).
 - The 16 KiB header limit is counted differently. Python counts every raw byte of every head, interim heads included. Node does not count padding or line bytes the same way and does not add interim heads, so TypeScript accepts some responses that Python rejects.
 - A reset that arrives immediately after a complete response, and a body that is both badly coded and mis-framed near the `maxResponseBytes` drain limit, can give different codes depending on packet timing.

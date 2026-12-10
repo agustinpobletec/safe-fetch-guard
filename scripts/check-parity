@@ -17,6 +17,12 @@ from safe_fetch_guard._transport import Response
 
 # ADR 0009 permits capability differences, never a different outcome for a shared fixture.
 ALLOWED_FIXTURE_DIVERGENCES = {}
+# ADR 0012: the reference accepts these; Python rejects them with HOST until it can verify them.
+KNOWN_URL_DIVERGENCES = (
+    "https://example.xn--p1ai/",
+    "https://xn--e1afmkfd.example/",
+    "https://xn--nxasmq6b.example/",
+)
 
 
 def python_row(case):
@@ -53,6 +59,20 @@ def require_equal(actual, expected, label):
         raise SystemExit(f"{label}: expected {expected!r}, observed {actual!r}")
 
 
+def check_known_divergences():
+    """A change of outcome in either language must be reviewed, so both are asserted."""
+    script = ('import {validateUrl} from "./packages/ts/dist/esm/index.js";'
+              'for (const url of process.argv.slice(1)) validateUrl(url);')
+    subprocess.check_call(["node", "--input-type=module", "-e", script, "--", *KNOWN_URL_DIVERGENCES], cwd=ROOT)
+    for url in KNOWN_URL_DIVERGENCES:
+        try:
+            validate_url(url)
+            observed = "allow"
+        except SafeFetchError as error:
+            observed = error.code
+        require_equal(observed, "HOST", f"known divergence {url}")
+
+
 def main():
     cases = [item for path in sorted((ROOT / "fixtures/evasion").glob("*.json"))
              for item in json.loads(path.read_text(encoding="utf-8"))]
@@ -78,6 +98,7 @@ def main():
                 require_equal([row["names"], row["requests"]], [[], []], case["id"] + " I/O")
     for left, right in zip(ts["rows"], py["rows"]):
         require_equal(right, ALLOWED_FIXTURE_DIVERGENCES.get(left["id"], left), left["id"] + " trace")
+    check_known_divergences()
     print(f"Parity passed for {len(ids)} fixtures, {len(py['options'])} options and {len(py['errors'])} errors.")
     print(", ".join(ids))
 

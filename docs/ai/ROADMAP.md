@@ -20,3 +20,5 @@ At every exit, record delivered artifacts and verification in STATE.md, then ask
 v1.x candidate: allowlisted request headers (Accept, Accept-Language and validated User-Agent). Requires its own ADR and security review.
 
 Done: TypeScript 7 compatibility was reviewed and adopted; see [ADR 0010](../decisions/0010-typescript-7-toolchain.md).
+
+v1.x candidate: Python acceptance of every `xn--` label the reference accepts ([ADR 0012](../decisions/0012-python-rejects-unverified-idn-labels.md)). Requires IDNA 2008 test vectors, no runtime dependency and a new ADR.
