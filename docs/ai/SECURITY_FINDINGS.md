@@ -1,6 +1,6 @@
 # Security findings register
 
-Findings from the Phase 6 reviews. Severity is the one assigned by the verifier of each finding. Regression tests are searched by name in `packages/ts/test` and `packages/py/tests`.
+Findings from the Phase 6 reviews and from the work after the Phase 6 closure. Severity is the one assigned by the verifier of each finding. Regression tests are searched by name in `packages/ts/test` and `packages/py/tests`.
 
 | Source | What it was | Next round |
 | --- | --- | --- |
@@ -12,6 +12,7 @@ Findings from the Phase 6 reviews. Severity is the one assigned by the verifier 
 | R5 | Last pass on `e622575` (2 findings) | None: these two fixes have regression tests but no independent review |
 | CI | Run 26 on `d8502de` and its investigation and its review (8 findings) | CI run 27 |
 | CL | Phase 6 closure review of `25a80eb` (14 findings) | Independent review of the new tests, whose own fixes were checked only by fault injection |
+| PC | Work after the closure, while preparing Phase 7 (2 findings) | One agent review of `84141fb..53d7a94`; its fixes were checked only by fault injection |
 
 ## R1
 
@@ -107,7 +108,7 @@ Findings from the Phase 6 reviews. Severity is the one assigned by the verifier 
 | CI-03 | low | Reference outcomes differ by `ada` major and parity named no URL | Assert per major and print every mismatch | 8f1f2be | `check-parity` | — | Accepted divergence (CI run 27) | CI review |
 | CI-04 | medium | On Node 22 a hostile signal member broke the request or lost a later abort | Poll the platform state | 2f9a7a8 | `AbortSignal.any reads caller members` | — | Fixed (CI run 27) | CI review |
 | CI-05 | low | A send failure test passed without the injected failure | Valid peer response and call assertion | ef69ac7 | `test_send_failure_is_a_protocol_error` | — | Fixed | CI review |
-| CI-06 | low | Some Python tests and the loopback fixture can hide a missing behaviour (listed in PHASE_6_CLOSURE.md) | None yet | — | — | — | Open | — |
+| CI-06 | low | Some Python tests and the loopback fixture can hide a missing behaviour (listed in PHASE_6_CLOSURE.md) | Partial: two tests, then strict fixture mode and TLS cause checks | ae3310d, 2258895, 30c8f4b (local) | `test_identity_and_trust_fail_closed` | — | Open | Agent review of the diff |
 | CI-07 | medium | The new cancellation test passed without the polling backstop | Abort with the request in flight; checked by removing the poll | d5a2267 | `AbortSignal.any reads caller members` | — | Fixed | Not independently reviewed |
 | CI-08 | low | The reworked parity loop would ignore missing reference outcomes | Strict zip | d5a2267 | `check-parity` | — | Fixed | Not independently reviewed |
 
@@ -123,13 +124,22 @@ Findings from the Phase 6 reviews. Severity is the one assigned by the verifier 
 | CL-06 | low | A dial after the DNS deadline could not fail a test | Record dials | af8dc82 | `test_nothing_is_dialed_after_the_deadline_expires_in_dns` | — | Fixed (local) | CL review |
 | CL-07 | low | Refused heads (101, Transfer-Encoding with Content-Length) passed when skipped | Follow each with a valid response | af8dc82 | `test_refused_heads_are_not_just_skipped` | — | Fixed (local) | CL review |
 | CL-08 | low | Most hop-by-hop headers were not asserted | Assert all | af8dc82 | `test_hop_by_hop_headers_are_removed` | — | Fixed (local) | CL review |
-| CL-09 | low | A missing adapter client leaves the URL in traceback frames | None yet | — | — | — | Open | — |
+| CL-09 | low | A missing adapter client leaves the URL in traceback frames | Drop the input when the client import fails | acc092e | `test_a_missing_client_library_leaves_no_input_in_frames` | — | Fixed (local) | Agent review of the diff |
 | CL-10 | low | Undocumented differences and statements claiming a single difference | Document them | 59abd4f | `check-docs` | — | Fixed (local) | Not independently reviewed |
 | CL-11 | medium | A caller rule or address check could lapse after the first redirect unnoticed | Three-hop cases | 454b64a | `test_every_redirect_hop_is_revalidated` | — | Fixed (local) | Not independently reviewed |
 | CL-12 | low | An honoured `HTTPS_PROXY` and a wrong HTTPS dial passed the new tests | Assert dials in the TLS test | 454b64a | `test_identity_and_trust_hold_through_every_entry_point` | — | Fixed (local) | Not independently reviewed |
 | CL-13 | low | An exposed `Transfer-Encoding` passed | Chunked case | 454b64a | `test_hop_by_hop_headers_are_removed` | — | Fixed (local) | Not independently reviewed |
 | CL-14 | low | A regression could make the new tests connect off loopback | Refuse other connects | 454b64a | `test_every_redirect_hop_is_revalidated` | — | Fixed (local) | Not independently reviewed |
 
+## PC
+
+| ID | Severity | Finding | Fix | Commit | Regression test | Duplicate of | State | Fix reviewed by |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| PC-01 | high | The `release.yml` publish step passed `release-assets/<name>.tgz`, which npm reads as a GitHub repository instead of the built tarball | Pass the tarball as a `./` path | 1751947, 9841fd6 | `check-docs` | — | Fixed (local, never run; `main` at `4327070` still has the old step) | Agent review of 1751947 |
+| PC-02 | low | An exception outside `Exception`, such as `KeyboardInterrupt`, raised during a Python fetch can keep the input in traceback frames | None yet (owner decision); stated in the Python README | — | — | — | Open | — |
+
+PC-01 was reproduced offline with the npm 11.21.3 argument parser: the bare path is a GitHub repository and the `./` path is a file. The workflow has never run. `check-docs` only requires the `./` path in the workflow text. PC-02 was reproduced offline with a double that raises during the exchange: the frames of `safe_fetch`, `run_fetch` and `_follow` still held the URL.
+
 ## Totals
 
-77 entries, of which 8 are marked as duplicates, leaving 69 distinct problems. R1-10 and CI-03 are accepted, fail-closed divergences, and CI-06 and CL-09 are open.
+79 entries, of which 8 are marked as duplicates, leaving 71 distinct problems. R1-10 and CI-03 are accepted, fail-closed divergences, and CI-06 and PC-02 are open.

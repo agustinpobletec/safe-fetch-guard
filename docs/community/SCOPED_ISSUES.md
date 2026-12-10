@@ -2,7 +2,7 @@
 
 > **UNPUBLISHED DRAFT. NOT POSTED.** These issue texts have not been filed on GitHub. They require owner approval before any issue is opened, labeled, or assigned. Labels are suggestions to apply only after triage. Follow the [scoped contribution template](../../.github/ISSUE_TEMPLATE/scoped_contribution.md) when filing.
 
-Each issue below was checked against the repository at commit `a6ef058`. Each names the gap, the files, observable acceptance criteria, and the command that verifies them. Issues do not require any change to the public API.
+Each issue below was re-checked against the repository at commit `53d7a94` on 2026-12-10; check again before filing. Each names the gap, the files, observable acceptance criteria, and the command that verifies them. Issues do not require any change to the public API. The template asks a good first issue to name a maintainer who answers questions; the owner adds that before filing.
 
 ---
 
@@ -12,7 +12,7 @@ Each issue below was checked against the repository at commit `a6ef058`. Each na
 
 ### Context and impact
 
-`packages/py/tests/test_options.py` covers many invalid options, but its `test_invalid` table does not include several boundary values that the implementation rejects and that the TypeScript suite covers. The Python port must match the TypeScript reference, so these cases should be pinned by tests. Verified in: [`test_options.py`](../../packages/py/tests/test_options.py) lines 17 to 42; [`_options.py`](../../packages/py/src/safe_fetch_guard/_options.py) `_integer` and the `signal` check; [`options.test.mjs`](../../packages/ts/test/options.test.mjs) lines 51 to 53.
+`packages/py/tests/test_options.py` covers many invalid options, but its `test_invalid` table does not include several boundary values that the implementation rejects. The TypeScript suite covers the numeric ones; the boolean cases are specific to Python, where `bool` is a subclass of `int`. The Python port must match the TypeScript reference, so these cases should be pinned by tests. See `OptionTests.test_invalid` in [`test_options.py`](../../packages/py/tests/test_options.py), `_integer` and the `signal` check in [`_options.py`](../../packages/py/src/safe_fetch_guard/_options.py), and the test `enforces redirect, deadline, and decoded-size option bounds` in [`options.test.mjs`](../../packages/ts/test/options.test.mjs).
 
 ### Scope
 
@@ -30,18 +30,18 @@ Each issue below was checked against the repository at commit `a6ef058`. Each na
 
 ### Starting points
 
-Read the `RequestConfiguration` and `_integer` helpers in `_options.py`. Ask the maintainer if the expectation for a bool value is unclear.
+Read `snapshot_options` and `_integer` in `_options.py`. Ask the maintainer if the expectation for a bool value is unclear.
 
 ### Verification
 
 ```sh
 cd packages/py
-python -m unittest discover -s tests -p "test_options.py"
+PYTHONPATH=src python -m unittest discover -s tests -p "test_options.py"
 python -m ruff check src tests
 python -m mypy
 ```
 
-Install the pinned tools from `packages/py/requirements-dev.txt` first. The commands follow [`packages/py/AGENTS.md`](../../packages/py/AGENTS.md).
+Install the pinned tools from `packages/py/requirements-dev.txt` first. `PYTHONPATH=src` is POSIX shell syntax and lets the tests import the package without installing it, as CI does; in PowerShell, set `$env:PYTHONPATH = "src"` first. The commands follow [`packages/py/AGENTS.md`](../../packages/py/AGENTS.md).
 
 ---
 
@@ -56,7 +56,7 @@ Install the pinned tools from `packages/py/requirements-dev.txt` first. The comm
 ### Scope
 
 - Only `CONTRIBUTING.md`, in the section that describes repository scripts.
-- Add the install step from `packages/py/requirements-dev.txt`, the ruff, mypy, unittest, and coverage commands, and the statement that `check-all` excludes them.
+- Add the install step from `packages/py/requirements-dev.txt`, the ruff, mypy, unittest, and coverage commands, how the tests find the package (CI sets `PYTHONPATH=packages/py/src`), and the statement that `check-all` excludes them.
 - Out of scope: changing `check-all` or the CI workflow.
 
 ### Acceptance criteria
@@ -67,7 +67,7 @@ Install the pinned tools from `packages/py/requirements-dev.txt` first. The comm
 
 ### Starting points
 
-Compare the commands with `packages/py/AGENTS.md` line 6 and with the coverage gate `scripts/check-python-coverage`.
+Compare the commands with the command list in `packages/py/AGENTS.md`, the Python job in `.github/workflows/ci.yml` and the coverage gate `scripts/check-python-coverage`.
 
 ### Verification
 
@@ -84,7 +84,7 @@ python scripts/check-context
 
 ### Context and impact
 
-`scripts/check-docs` compares option rows from the README with the source defaults (around line 167 and the README set at line 162). It does not compare the error-code tables with the codes defined in [`packages/ts/src/errors.ts`](../../packages/ts/src/errors.ts). Both the root README and the TypeScript README list the same 17 codes today, but nothing prevents one table from drifting, for example after a new code is added to `errors.ts`.
+`scripts/check-docs` compares the option rows of the root and TypeScript READMEs with the source (the `readme_rows` comparison in `main`). It does not compare the error-code tables with the codes defined in [`packages/ts/src/errors.ts`](../../packages/ts/src/errors.ts). Both the root README and the TypeScript README list the same 17 codes today, but nothing prevents one table from drifting, for example after a new code is added to `errors.ts`.
 
 ### Scope
 
@@ -117,7 +117,7 @@ python scripts/check-all
 
 ### Context and impact
 
-The request-options table in the TypeScript README is checked against source defaults, but the Python README table is not. [`packages/py/README.md`](../../packages/py/README.md) lists `method` (GET), `max_redirects` (3), `timeout_ms` (5000), and `max_response_bytes` (1048576). The defaults and ranges in [`_options.py`](../../packages/py/src/safe_fetch_guard/_options.py) are the source. Because the README can drift silently, the check should cover both packages.
+The request-options table in the TypeScript README is checked against source defaults, but the Python README table is not (`check-docs` checks that file's links, Python code fences and text hygiene, not its option rows). [`packages/py/README.md`](../../packages/py/README.md) lists `method` (GET), `max_redirects` (3), `timeout_ms` (5000), and `max_response_bytes` (1048576). The defaults and ranges in [`_options.py`](../../packages/py/src/safe_fetch_guard/_options.py) are the source. Because the README can drift silently, the check should cover both packages.
 
 ### Scope
 
@@ -131,7 +131,7 @@ The request-options table in the TypeScript README is checked against source def
 
 ### Starting points
 
-The existing TypeScript comparison in `check-docs` shows how README rows are matched to source. Python defaults are set in `snapshot_options`.
+The existing TypeScript comparison in `check-docs` shows how README rows are matched to source. The Python README rows do not put option names in backticks, so the current row patterns do not match them. Python defaults are set in `snapshot_options`.
 
 ### Verification
 

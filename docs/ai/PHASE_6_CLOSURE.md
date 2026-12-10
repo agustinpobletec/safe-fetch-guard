@@ -54,13 +54,34 @@ The compiler is TypeScript 7.0.2 ([ADR 0010](../decisions/0010-typescript-7-tool
 
 Shared fixtures compare decisions and error codes with the default policy and an injected transport. Wire behaviour is checked separately against controlled peers. Different trust configuration can cause either runtime to reject a certificate the other accepts.
 
+## Post-closure follow-ups (2026-12-10)
+
+These commits came after the closure. They are local to `phase-6-integrate`: `main` and `origin/phase-6-integrate` are at `4327070`, and no hosted run covers them. The evidence above does not include them. Their local verification is recorded in [STATE.md](STATE.md#phase-6-closure-and-phase-7-entry-2026-12-10).
+
+| Commit | Change | Register |
+| --- | --- | --- |
+| `230848f` | `check-docs` requires every release version literal to match, including the Python `User-Agent` | — |
+| `2258895` | Python tests fail when a scripted peer or stage is never exercised, in the places listed below | CI-06, still open |
+| `acc092e` | A missing or failing adapter client no longer leaves the URL or options in the package's traceback frames. An exception outside `Exception` raised during a fetch still can | CL-09 fixed; PC-02 open |
+| `1751947` | The npm publish step of `release.yml` passes the tarball as a local file. The workflow has never run and `main` still has the old step | PC-01 |
+| `30c8f4b` | Strict fixtures require a complete request head; the `Transfer-Encoding` with `Content-Length` case uses a valid chunked body | CI-06 |
+| `9841fd6` | `check-docs` pins the three publish lines and rejects any other `npm publish` in a workflow | PC-01 |
+| `b13d289` | The Python release workflow dates archive members from the commit. Local builds were byte-identical this way; the workflow has never run | — |
+
 ## Weak tests that remain (CI-06, open)
 
-| Weakness | Guarantee left weakly tested | Covered elsewhere | Affects the criterion |
+| Weakness | What can pass unnoticed | State | Affects the criterion |
 | --- | --- | --- | --- |
-| TLS fail-closed cases do not check why the handshake failed | Attribution only; disabling verification does fail them | The success cases | No |
-| The loopback fixture swallows server `OSError` | A server-side failure can hide behind an expected client error | No error was swallowed in an instrumented Windows run; Linux not instrumented | No |
-| Some request doubles use assertions inside `run_fetch` | An unexpected call can be translated into a public error | Recorders now cover the pre-abort and late-DNS cases | No |
+| The server-bytes `RESPONSE_PROTOCOL` subcase of the redaction test (`test_redaction.py`) | A server that failed before answering looked like the rejected bytes | Fixed in `2258895`: strict fixture mode | No |
+| Hand-written TLS servers (`test_closure.py`, `test_local_tls.py`) swallow server errors | A server-side failure can hide behind an expected client error. The TLS rejection cases now check the certificate error and the name the server saw | Open | No |
+| Wire rejection tests assert only `RESPONSE_PROTOCOL` | A rejection for another reason, including one raised before the response is read. Without strict mode, also a server that failed before answering | Open | No |
+| Strict fixture mode did not require a complete request head (`http_fixture.py`) | A request cut short by the client was still answered | Fixed in `30c8f4b` | No |
+| The connect and send cancellation tests double the blocking call (`test_cancellation.py`) | Behaviour of a really blocked socket call | Open | No |
+| `loopback_only` raises `AssertionError` inside `run_fetch` (`test_closure.py`) | The off-loopback dial is refused, but the assertion can be translated into a public error | Open | No |
+| The adapter tests double the client's `send` with an `AssertionError` | An unexpected call can be translated into a public error | Open | No |
+| The trailing numeric dots case in `test_url.py` asserts no error code | Any `SafeFetchError` passes | Open | No |
+
+None affects the Phase 6 criterion.
 
 The local follow-up `ae3310d` checks that a DNS worker actually fails at `Thread.start`, that the resolver releases its slot, and that no dial occurs. It also records DNS and dial calls for a pre-aborted request.
 
@@ -68,6 +89,8 @@ The local follow-up `ae3310d` checks that a DNS worker actually fails at `Thread
 
 ## Open before other milestones
 
-- **Before the repository is public:** a local user path remains in history from commit `4809595`.
-- **Before a release:** run the release workflows; install each extra from the built wheel and exercise it; test or raise the adapter lower bounds; derive the Python `User-Agent` version from the package version.
-- **Product, low:** calling an adapter without its client library raises `ModuleNotFoundError` whose traceback can still hold the URL (finding CL-09).
+The owner steps are in [PHASE_7_OWNER_CHECKLIST.md](PHASE_7_OWNER_CHECKLIST.md).
+
+- **Before the repository is public:** a local user path remains in history from commit `4809595`, and some commits on `origin/main` carry a personal email address.
+- **Before a release:** merge `1751947` to `main`; run the release workflows; install each extra from the built wheel and exercise it; test or raise the adapter lower bounds; derive the Python `User-Agent` version from the package version (it is still a literal, now checked by `check-docs`).
+- **Product, low:** the traceback residual recorded as PC-02.

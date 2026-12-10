@@ -4,11 +4,13 @@ All notable changes to this project will be documented here. This changelog foll
 
 ## [Unreleased]
 
+Nothing has been published to npm or PyPI. These entries and those under 0.1.0 describe code that a first release would ship.
+
 ### Added
 
 - User, integration, and contributor documentation for the TypeScript package.
-- Unpublished Python 3.11+ standard-library port with shared-fixture parity and optional `requests` and `httpx` adapters.
-- CycloneDX SBOM generation and a manual PyPI trusted-publishing workflow, not yet run.
+- Unpublished Python 3.11+ standard-library port with optional `requests` and `httpx` adapters. Shared fixtures compare decisions and error codes; the [Python README](packages/py/README.md#known-differences) lists known differences.
+- CycloneDX SBOM generation and a manual PyPI trusted-publishing workflow, not yet run. It dates archive members from the commit, so that a rebuild with the same tools gives the same bytes.
 - Parity check on every Python CI interpreter, and CodeQL analysis for Python, which has not run because it is enabled only for public repositories.
 
 ### Changed
@@ -21,7 +23,7 @@ All notable changes to this project will be documented here. This changelog foll
 - A process started with `--insecure-http-parser` no longer relaxes response parsing in the library.
 - `RTSP` and `ICE` status lines are refused, and a response head padded with whitespace can no longer grow without bound.
 - A `Transfer-Encoding` of `chunked` followed by a tab or a non-breaking space returned undecoded chunk framing as the body and reported truncated responses as successful.
-- Python error tracebacks could still hold the caller's URL and options.
+- Python error tracebacks could hold the caller's URL and options, also when an adapter's client library was missing or failed to import. The package's frames no longer hold them for `SafeFetchError`, argument misuse and a failed client import. An exception outside `Exception` raised during a fetch, such as `KeyboardInterrupt`, can still hold them.
 - Python public errors could keep the original exception and internal frames reachable.
 - Python accepted some interim responses that TypeScript rejects, and returned a different code for some malformed hosts and redirect targets.
 - `SafeFetchError` could not be pickled or copied in Python, and IPv4-mapped addresses depended on the interpreter's formatting.
