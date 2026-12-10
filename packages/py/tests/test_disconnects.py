@@ -58,9 +58,11 @@ class Disconnects(unittest.TestCase):
                 self.assertEqual(armed, [True])
 
     def test_send_failure_is_a_protocol_error(self) -> None:
-        with loopback([b""]) as port, \
-                patch("socket.socket.send", side_effect=ConnectionResetError):
+        # The peer answers correctly, so only the injected failure can produce the error.
+        with loopback([OK + b"Content-Length: 0\r\n\r\n"]) as port, \
+                patch("socket.socket.send", side_effect=ConnectionResetError) as send:
             self.assert_code("RESPONSE_PROTOCOL", port)
+        send.assert_called()
 
     def test_205_gets_the_coding_and_limit_checks(self) -> None:
         packed = gzip.compress(b"hello")
