@@ -1,0 +1,39 @@
+# ADR 0011: Parity rules tightened after the adversarial review
+
+- Status: Accepted
+- Date: 2026-12-09
+- Owner: repository maintainer
+
+## Context
+
+A differential and adversarial review of both packages found places where one language accepted what the other rejected, where a truncated or malformed response was returned as successful, and where `safeFetch` could drop a caller's policy rule. The error contract did not say which code wins in several of these cases.
+
+## Decision
+
+Both languages apply these rules.
+
+- A host that still ends in a dot after one final dot is removed is `HOST`.
+- U+0085 and lone surrogates in URL or redirect text are rejected.
+- Forbidden host code points and ports above 65535 are `INVALID_URL`.
+- A final status outside 200-599, and any 101, is `RESPONSE_PROTOCOL`. Interim 102-199 responses are skipped under the same header budget and deadline.
+- A message that is cut off, reset or mis-framed is `RESPONSE_PROTOCOL`, including when no response byte arrived.
+- With intact framing, a corrupt, empty, truncated or surplus-bearing content coding is `RESPONSE_ENCODING`.
+- When a body is both mis-framed and badly coded, framing wins. The check reads at most `maxResponseBytes` further encoded bytes before reporting `RESPONSE_ENCODING`.
+- The only accepted `Transfer-Encoding` is a single `chunked`.
+- Dial failures stay `CONNECTION` and handshake failures stay `TLS`.
+- A policy value that `validateUrl` rejects is also rejected by `safeFetch`.
+
+## Alternatives considered
+
+- Report corrupt codings as `RESPONSE_PROTOCOL`: rejected because the public documentation defines `RESPONSE_ENCODING` as unsupported or invalid content encoding.
+- Accept the extra text characters in Python instead of rejecting them in TypeScript: rejected because the stricter rule is the safe direction.
+
+## Known divergences left open
+
+- Python rejects ASCII `xn--` labels that TypeScript accepts. It fails closed. Changing it needs an equivalent IDNA check and its own decision.
+- Python rejects Brotli ([ADR 0009](0009-python-core-and-parity.md)).
+- Node's header size limit does not count padding whitespace; Python's raw byte budget does.
+
+## Consequences
+
+Some responses and URLs that were accepted before are now rejected. Nothing has been published, so no released behavior changes.
