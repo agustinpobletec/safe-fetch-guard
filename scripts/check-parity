@@ -22,7 +22,10 @@ KNOWN_URL_DIVERGENCES = (
     "https://example.xn--p1ai/",
     "https://xn--e1afmkfd.example/",
     "https://xn--nxasmq6b.example/",
+    "https://xn--a.example/",
 )
+# Malformed labels that both implementations must keep rejecting.
+SHARED_URL_REJECTIONS = ("https://xn--.example/", "https://xn--abc-.example/")
 
 
 def python_row(case):
@@ -71,6 +74,19 @@ def check_known_divergences():
         except SafeFetchError as error:
             observed = error.code
         require_equal(observed, "HOST", f"known divergence {url}")
+    script = ('import {validateUrl} from "./packages/ts/dist/esm/index.js";'
+              'console.log(process.argv.slice(1).map(url => {'
+              ' try { validateUrl(url); return "allow" } catch (error) { return error.code } }).join())')
+    observed = subprocess.check_output(["node", "--input-type=module", "-e", script, "--", *SHARED_URL_REJECTIONS],
+                                       cwd=ROOT, text=True).strip()
+    require_equal(observed, ",".join(["HOST"] * len(SHARED_URL_REJECTIONS)), "reference rejections")
+    for url in SHARED_URL_REJECTIONS:
+        try:
+            validate_url(url)
+            observed = "allow"
+        except SafeFetchError as error:
+            observed = error.code
+        require_equal(observed, "HOST", f"shared rejection {url}")
 
 
 def main():

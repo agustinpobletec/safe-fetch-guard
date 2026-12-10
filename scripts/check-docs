@@ -6,6 +6,7 @@ import re
 import shutil
 import subprocess
 import sys
+import textwrap
 import tempfile
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
@@ -80,38 +81,43 @@ def markdown_links(path, text):
                 yield raw
 
 
-def python_errors(text):
-    """Compile Python fences without running them; they would resolve real names."""
-    for block in re.findall(r"^```(?:python|py)[^\n]*\n(.*?)^```\s*$", text, re.MULTILINE | re.DOTALL):
-        try:
-            compile(block, "<fence>", "exec")
-        except SyntaxError as error:
-            yield f"line {error.lineno}: {error.msg}"
-
-
-def executable_snippets(text):
+def fenced_blocks(text):
+    """Yield the info string and body of every code fence."""
     lines = text.splitlines()
     index = 0
     while index < len(lines):
         opening = FENCE.match(lines[index])
+        index += 1
         if not opening:
-            index += 1
             continue
         marker, info = opening.groups()
-        language_and_flags = info.split()
-        index += 1
         body = []
         while index < len(lines) and not re.match(
             rf"^ {{0,3}}{re.escape(marker[0])}{{{len(marker)},}}\s*$", lines[index]
         ):
             body.append(lines[index])
             index += 1
-        if "executable" in language_and_flags:
-            language = language_and_flags[0].lower() if language_and_flags else ""
-            if language not in {"js", "javascript", "mjs", "node"}:
-                raise ValueError(f"unsupported executable code fence language: {info}")
-            yield "\n".join(body)
         index += 1
+        yield info, "\n".join(body)
+
+
+def python_errors(text):
+    """Compile Python fences without running them; they would resolve real names."""
+    for info, body in fenced_blocks(text):
+        if info.split()[:1] and info.split()[0].lower() in {"python", "py"}:
+            try:
+                compile(textwrap.dedent(body), "<fence>", "exec")
+            except SyntaxError as error:
+                yield f"line {error.lineno}: {error.msg}"
+
+
+def executable_snippets(text):
+    for info, body in fenced_blocks(text):
+        language_and_flags = info.split()
+        if "executable" in language_and_flags:
+            if language_and_flags[0].lower() not in {"js", "javascript", "mjs", "node"}:
+                raise ValueError(f"unsupported executable code fence language: {info}")
+            yield body
 
 
 def source_default(source, option):
