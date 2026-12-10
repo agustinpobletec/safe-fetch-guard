@@ -7,7 +7,8 @@ Exit criterion ([ROADMAP.md](ROADMAP.md)): shared fixtures, package installation
 | Source | Tree | What it covers |
 | --- | --- | --- |
 | [CI run #27](https://github.com/agustinpobletec/safe-fetch-guard/actions/runs/48470305639), reported by the owner and not read by an agent session | `25a80eb` | 11 of 11 jobs passed. Node 22: 191 of 191 tests, parity, package check and docs. Ubuntu: the TCP reset test. Python 3.12 on Ubuntu: 119 tests, wheel and sdist verification, 99.41% lines and 98.43% branches. Python 3.15 on Ubuntu and Windows: mypy, 119 tests and parity. Python 3.10 passed and stays non-blocking |
-| Local run, Windows, Node 26.14.0, CPython 3.12.10 | Local commits after `25a80eb` | The closure tests below. **Not run in hosted CI** |
+| [Hosted closure run](https://github.com/agustinpobletec/safe-fetch-guard/actions/runs/48492943250) | `4327070` | All 11 jobs passed with the closure tests. Python 3.12 on Ubuntu ran 133 tests and verified the wheel and sdist. Coverage was 99.41% of lines and 98.43% of branches |
+| Local run, Windows, CPython 3.12.10 | `ae3310d` | 133 Python tests passed with the additional CI-06 assertions |
 
 No release workflow (`release.yml`, `release-python.yml`) was exercised by CI run #27 or locally. CodeQL, Dependency Review and Scorecard did not run for this branch.
 
@@ -57,11 +58,11 @@ Shared fixtures compare decisions and error codes with the default policy and an
 
 | Weakness | Guarantee left weakly tested | Covered elsewhere | Affects the criterion |
 | --- | --- | --- | --- |
-| First case of `test_unexpected_failures_are_wrapped` passes without its patch | A DNS worker that cannot start is `CONNECTION` | No | No |
 | TLS fail-closed cases do not check why the handshake failed | Attribution only; disabling verification does fail them | The success cases | No |
 | The loopback fixture swallows server `OSError` | A server-side failure can hide behind an expected client error | No error was swallowed in an instrumented Windows run; Linux not instrumented | No |
-| Some `self.fail` request doubles are swallowed by `run_fetch` | "Never dialed" on a pre-aborted or late request | The late-DNS case is now asserted by a recorder in `test_closure.py` | No |
-| DNS slot release after a failed thread start | Resolver capacity | No | No |
+| Some request doubles use assertions inside `run_fetch` | An unexpected call can be translated into a public error | Recorders now cover the pre-abort and late-DNS cases | No |
+
+The local follow-up `ae3310d` checks that a DNS worker actually fails at `Thread.start`, that the resolver releases its slot, and that no dial occurs. It also records DNS and dial calls for a pre-aborted request.
 
 `test_send` was part of CI-06 and affected an acceptance line of [DESIGN.md](../../DESIGN.md) (cancellation and deadline in each stage). It now asserts that the send was reached, and each stage also runs with the deadline.
 

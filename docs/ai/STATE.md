@@ -4,7 +4,7 @@ Last updated: 2026-12-10
 
 ## Current phase
 
-Phases 1–5 are complete on `main` (`0ea6ee1`). Phase 6 is on `phase-6-integrate`, pushed at `25a80eb`, where [CI run #27](https://github.com/agustinpobletec/safe-fetch-guard/actions/runs/48470305639) passed 11 of 11 jobs (reported by the owner). The closure review then added tests and documentation corrections that are **local and have not run in hosted CI**. Evidence and open items: [PHASE_6_CLOSURE.md](PHASE_6_CLOSURE.md). Nothing has been merged, tagged or published. Phase 7 has not started.
+Phases 1–5 are complete on `main` (`0ea6ee1`). Phase 6 closure tests passed all 11 hosted CI jobs on `phase-6-integrate` at `4327070`. The branch awaits the owner's merge decision. See [CI results](https://github.com/agustinpobletec/safe-fetch-guard/actions/runs/48492943250) and [closure evidence](PHASE_6_CLOSURE.md).
 
 ## Completed tasks
 
@@ -307,3 +307,9 @@ Phase 5 merged into main in commit 0ea6ee13d2b4dbb0c5b3fd3a3049fb17ba95ebe2. [Ma
 - The final closure suite detected all 20 injected faults in the recorded mutation run. The results apply to the tested faults and the local test tree.
 - The closure report now separates adapter limit checks from detailed core framing and header-limit tests. It also describes TLS trust differences without assuming an ordering between the two runtimes' trust stores.
 - The changelog keeps its unreleased headings without linking to a version tag that does not exist. CI-06 and CL-09 remain open.
+
+### Hosted closure validation
+
+- The authorized push advanced `phase-6-integrate` to `432707073938acd8bd2b781e9984b3c20d9580ee`. All 11 jobs passed. The matrix covered Node 22, 24 and 26 on Ubuntu and Node 26 on Windows, plus Python 3.10–3.15 on Ubuntu and 3.15 on Windows. [Closure run](https://github.com/agustinpobletec/safe-fetch-guard/actions/runs/48492943250)
+- The Node 22 log showed 191 passing tests in each coverage pass and archive verification. Python 3.12 on Ubuntu passed 133 tests, parity and isolated installations of the wheel and sdist. Coverage was 99.41% of lines and 98.43% of branches. The release workflows were outside this run.
+- Local follow-up `ae3310d` strengthens two CI-06 tests. The full 133-test Python suite, focused Ruff check and wheel and sdist verification passed locally on Windows with CPython 3.12.10. This follow-up remains local. CI-06 stays open for the remaining weaknesses in the closure report.
