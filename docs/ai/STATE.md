@@ -268,3 +268,9 @@ Phase 5 merged into main in commit 0ea6ee13d2b4dbb0c5b3fd3a3049fb17ba95ebe2. [Ma
 - **Simulated only.** IPv4-mapped address formatting on CPython 3.13+ (patched `__str__`), the release SBOM step for npm (the script from `release.yml` run locally) and hashed dependency resolution for other platforms.
 - **Not verified.** Hosted CI, CodeQL, Linux, macOS, Node 22 and 24, CPython other than 3.12 and every release workflow.
 - **Next owner.** Authorize `git push -u origin phase-6-integrate:phase-6-integrate` to run hosted CI. A push of this branch triggers only `ci.yml`. CodeQL, Dependency Review and Scorecard run only for `main` or pull requests to it, and CodeQL is also skipped while the repository is private. The release workflows need a version tag or a manual dispatch. `git ls-remote` showed no remote branch of this name. Merge, tags and publication remain unauthorized.
+
+## Authorized push (2026-12-10)
+
+- **Done.** The owner authorized pushing `phase-6-integrate` as a new branch. `d8502ded0b06f0700c1619a53d753a8ea41fc21f` was pushed with a plain push, and `git ls-remote` returned the same SHA. `main` was not changed.
+- **CI result: not observed.** `ci.yml` runs on any push, but no run has been read: the repository is private, GitHub CLI is not installed, the browser extension was not connected and WSL is not installed. Hosted CI therefore remains unverified.
+- **Next owner.** Provide access to the Actions results or paste them. Merge, tags and publication remain unauthorized.
