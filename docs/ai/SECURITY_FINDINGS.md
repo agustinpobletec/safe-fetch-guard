@@ -11,7 +11,7 @@ Findings from the Phase 6 reviews. Severity is the one assigned by the verifier 
 | R4 | Focused review of the R3 fixes (3 findings) | R5, limited to the head inspection |
 | R5 | Last pass on `e622575` (2 findings) | None: these two fixes have regression tests but no independent review |
 | CI | Run 26 on `d8502de` and its investigation and its review (8 findings) | CI run 27 |
-| CL | Phase 6 closure review of `25a80eb` (10 findings) | Independent review of the new tests |
+| CL | Phase 6 closure review of `25a80eb` (14 findings) | Independent review of the new tests, whose own fixes were checked only by fault injection |
 
 ## R1
 
@@ -125,7 +125,11 @@ Findings from the Phase 6 reviews. Severity is the one assigned by the verifier 
 | CL-08 | low | Most hop-by-hop headers were not asserted | Assert all | — | `test_hop_by_hop_headers_are_removed` | — | Fixed (local) | CL review |
 | CL-09 | low | A missing adapter client leaves the URL in traceback frames | None yet | — | — | — | Open | — |
 | CL-10 | low | Undocumented differences and statements claiming a single difference | Document them | — | `check-docs` | — | Fixed (local) | CL review |
+| CL-11 | medium | A caller rule or address check could lapse after the first redirect unnoticed | Three-hop cases | — | `test_every_redirect_hop_is_revalidated` | — | Fixed (local) | Not independently reviewed |
+| CL-12 | low | An honoured `HTTPS_PROXY` and a wrong HTTPS dial passed the new tests | Assert dials in the TLS test | — | `test_identity_and_trust_hold_through_every_entry_point` | — | Fixed (local) | Not independently reviewed |
+| CL-13 | low | An exposed `Transfer-Encoding` passed | Chunked case | — | `test_hop_by_hop_headers_are_removed` | — | Fixed (local) | Not independently reviewed |
+| CL-14 | low | A regression could make the new tests connect off loopback | Refuse other connects | — | `test_every_redirect_hop_is_revalidated` | — | Fixed (local) | Not independently reviewed |
 
 ## Totals
 
-73 entries, of which 8 are marked as duplicates, leaving 65 distinct problems. R1-10 and CI-03 are accepted, fail-closed divergences, and CI-06 and CL-09 are open.
+77 entries, of which 8 are marked as duplicates, leaving 69 distinct problems. R1-10 and CI-03 are accepted, fail-closed divergences, and CI-06 and CL-09 are open.

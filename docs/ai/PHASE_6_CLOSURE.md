@@ -21,7 +21,7 @@ Until this audit every adapter test that got past address checks replaced `safe_
 | --- | --- | --- |
 | Pinned IP | `test_the_validated_address_is_the_one_dialed` | One lookup, the approved numeric address is dialed, no resolution inside the transport, `Host` is the URL authority |
 | SNI and TLS verification | `test_identity_and_trust_hold_through_every_entry_point` | SNI is the host name; wrong name, untrusted issuer and an IP address missing from the certificate give `TLS` |
-| Revalidation on every hop | `test_every_redirect_hop_is_revalidated`, `test_each_hop_is_resolved_and_pinned_again` | Private literals, a name resolving to loopback, another scheme and a denylisted host are refused without a second dial; each hop is resolved and pinned |
+| Revalidation on every hop | `test_every_redirect_hop_is_revalidated`, `test_each_hop_is_resolved_and_pinned_again` | Private literals, a name resolving to loopback, another scheme and a denylisted host are refused at the second and third hop without dialing them; each hop is resolved and pinned |
 | Caller headers and transport knobs | `test_non_empty_headers_are_rejected_before_any_lookup` | `INVALID_POLICY` with no lookup or dial for `headers`, `verify` and `proxies` |
 | Limits and options | `test_caller_options_reach_the_transport` | Denylist, signal, byte limit, method, redirect limit and deadline take effect |
 | Proxy variables | `test_proxy_variables_are_ignored` | The approved address is dialed and the request line is in origin form |
@@ -32,7 +32,7 @@ Not carried over by delegation, and tested only as far as `test_requests_adapter
 
 The extras are installed and exercised only at `requests` 2.34.2 and `httpx` 0.29.0, from the source tree. The declared lower bounds (`requests>=2.31`, `httpx>=0.27`) are untested, and `verify-python-pack` only locates the adapter modules in the built wheel and sdist.
 
-Mutation check: 14 injected faults (adapters or `safe_fetch` dropping options or bypassing the core, hops using the default policy, unfiltered later DNS answers, re-resolution, disabled TLS checks, accepted headers, kept hop-by-hop fields, honoured proxy variables, late dial, accepted `Transfer-Encoding` with `Content-Length` or status 101) each made at least one of these tests fail.
+Mutation check: 14 injected faults (adapters or `safe_fetch` dropping options or bypassing the core, hops using the default policy, unfiltered later DNS answers, re-resolution, disabled TLS checks, accepted headers, kept hop-by-hop fields, honoured proxy variables, late dial, accepted `Transfer-Encoding` with `Content-Length` or status 101) each made at least one of these tests fail. An independent review then found four faults that passed the whole suite (a rule lapsing after the first redirect, unfiltered answers from the third hop, an honoured `HTTPS_PROXY`, an exposed `Transfer-Encoding`) and that these tests could connect off loopback under a regression. All were fixed; those four, a wrong HTTPS dial and a dial around the replaced seam now fail the tests.
 
 ## TypeScript package archive
 
