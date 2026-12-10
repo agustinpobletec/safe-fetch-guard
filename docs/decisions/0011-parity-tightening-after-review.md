@@ -23,6 +23,8 @@ Both languages apply these rules.
 - Dial failures stay `CONNECTION` and handshake failures stay `TLS`.
 - A policy value that `validateUrl` rejects is also rejected by `safeFetch`.
 
+A `Transfer-Encoding` of `chunked` followed by a tab is also `RESPONSE_PROTOCOL` in both. Node trims the tab from the header it exposes, but its parser has already framed the body until close, so the reference inspects the raw response head.
+
 ## Alternatives considered
 
 - Report corrupt codings as `RESPONSE_PROTOCOL`: rejected because the public documentation defines `RESPONSE_ENCODING` as unsupported or invalid content encoding.

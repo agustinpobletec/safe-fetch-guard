@@ -17,6 +17,8 @@ All notable changes to this project will be documented here. This changelog foll
 
 ### Fixed
 
+- A `Transfer-Encoding` of `chunked` followed by a tab or a non-breaking space returned undecoded chunk framing as the body and reported truncated responses as successful.
+- Python error tracebacks could still hold the caller's URL and options.
 - Python public errors could keep the original exception and internal frames reachable.
 - Python accepted some interim responses that TypeScript rejects, and returned a different code for some malformed hosts and redirect targets.
 - `SafeFetchError` could not be pickled or copied in Python, and IPv4-mapped addresses depended on the interpreter's formatting.

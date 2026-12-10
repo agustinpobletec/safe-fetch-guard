@@ -624,6 +624,21 @@ test("transfer codings other than a single chunked are protocol errors", async (
     async pending => assert.equal(await (await pending).response.text(), "hi"));
 });
 
+test("a transfer coding the parser does not read as chunked is a protocol error", async () => {
+  // Node frames these until close, so trimming them would hand raw chunk framing to the caller.
+  for (const value of ["chunked\t", "chunked\xa0", "\xa0chunked", "chunked \t"]) {
+    for (const body of ["2\r\nok\r\n0\r\n\r\n", "5\r\nab"]) {
+      await wire([Buffer.from(`HTTP/1.1 200 OK\r\nTransfer-Encoding: ${value}\r\n\r\n${body}`, "latin1")],
+        rejectsWith("RESPONSE_PROTOCOL"));
+    }
+  }
+  // The final head is found behind blank lines and an interim one, and across writes.
+  await wire(["\r\nHTTP/1.1 103 Early Hints\r\n\r\nHTTP/1.1 200 OK\r\nTransfer-Encoding: chunked", "\t\r\n\r\n5\r\nab"],
+    rejectsWith("RESPONSE_PROTOCOL"));
+  await wire([head("Transfer-Encoding:\t chunked  "), "2\r\nhi\r\n0\r\n\r\n"],
+    async pending => assert.equal(await (await pending).response.text(), "hi"));
+});
+
 test("a 205 body is checked for its coding and then discarded", async () => {
   const reset = (fields, body) => [
     ["HTTP/1.1 205 Reset", ...fields, `Content-Length: ${body.length}`, "", ""].join("\r\n"), body,

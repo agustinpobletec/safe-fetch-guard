@@ -1,6 +1,6 @@
 import * as http from 'node:http';
 import * as https from 'node:https';
-import {isIP} from 'node:net';
+import {isIP, type Socket} from 'node:net';
 import {finished} from 'node:stream/promises';
 import {TLSSocket} from 'node:tls';
 import {
@@ -61,6 +61,30 @@ function classifyRequestError(
     return new SafeFetchError('RESPONSE_PROTOCOL');
   }
   return new SafeFetchError('CONNECTION');
+}
+
+const TABBED_CODING = /\r\ntransfer-encoding:[^\r\n]*[^\t \r\n] *\t[\t ]*\r\n/i;
+
+// Node trims a trailing tab before exposing a header, but its parser has already refused to read
+// such a value as chunked and frames the body until close. Only the raw final head shows it.
+function watchForTabbedCoding(socket: Socket): () => boolean {
+  let pending = '';
+  let seen = false;
+  let tabbed = false;
+  socket.prependListener('data', (chunk: Buffer) => {
+    if (seen) return;
+    pending = (pending + chunk.toString('latin1')).replace(/^[\r\n]+/, '');
+    for (let end = pending.indexOf('\r\n\r\n'); end >= 0; end = pending.indexOf('\r\n\r\n')) {
+      const block = pending.slice(0, end + 2);
+      pending = pending.slice(end + 4).replace(/^[\r\n]+/, '');
+      if (/^HTTP\/\d\.\d 1\d\d/.test(block)) continue;
+      seen = true;
+      tabbed = TABBED_CODING.test(block);
+      pending = '';
+      return;
+    }
+  });
+  return () => tabbed;
 }
 
 function headerValues(message: http.IncomingMessage, name: string): string[] {
@@ -309,7 +333,9 @@ export function requestPeer(
     // Node silently drops headers past its count cap; the byte cap above is the only limit.
     request.maxHeadersCount = 0;
 
+    let hasTabbedCoding = () => false;
     request.on('socket', socket => {
+      hasTabbedCoding = watchForTabbedCoding(socket);
       socket.once('connect', () => { tcpConnected = true; });
       if (socket instanceof TLSSocket) {
         socket.once('secureConnect', () => { secureConnected = true; });
@@ -333,7 +359,7 @@ export function requestPeer(
         }
         // Only chunked is decoded here; any other transfer coding would reach the caller raw.
         const transfer = headerValues(message, 'transfer-encoding');
-        if (transfer.length && (transfer.length > 1 || transfer[0]!.trim().toLowerCase() !== 'chunked')) {
+        if (transfer.length && (transfer.length > 1 || !/^chunked *$/i.test(transfer[0]!) || hasTabbedCoding())) {
           throw new SafeFetchError('RESPONSE_PROTOCOL');
         }
         if (REDIRECT_STATUSES.has(status)) {
