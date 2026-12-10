@@ -33,8 +33,8 @@ class Framing(unittest.TestCase):
         self.assertEqual((response.status, response.body), (status, expected))
         return response
 
-    def test_incomplete_head_is_a_connection_failure(self) -> None:
-        self.rejects("CONNECTION", b"", b"HTTP/1.1 2", OK, SIZED,
+    def test_incomplete_head_is_a_protocol_error(self) -> None:
+        self.rejects("RESPONSE_PROTOCOL", b"", b"HTTP/1.1 2", OK, SIZED,
                      b"HTTP/1.1 302 Found\r\nLocation: /pa",
                      b"HTTP/1.1 302 Found\r\nLocation: /path\r\n",
                      b"HTTP/1.1 103 Early Hints\r\n\r\n")

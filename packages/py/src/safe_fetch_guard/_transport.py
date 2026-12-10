@@ -5,6 +5,7 @@ accepts truncated and malformed messages that the TypeScript reference rejects.
 """
 
 import errno
+import itertools
 import os
 import re
 import selectors
@@ -17,7 +18,7 @@ from dataclasses import dataclass
 from typing import TypeVar
 from urllib.parse import urlsplit
 
-from ._errors import ErrorCode, SafeFetchError
+from ._errors import SafeFetchError
 from ._options import RequestConfiguration
 from ._url import ValidatedUrl
 
@@ -129,8 +130,15 @@ class _Stream:
         self.buffer = bytearray()
 
     def fill(self) -> bool:
-        data = _attempt(self.sock, lambda: self.sock.recv(16384), selectors.EVENT_READ,
-                        self.remaining)
+        try:
+            data = _attempt(self.sock, lambda: self.sock.recv(16384), selectors.EVENT_READ,
+                            self.remaining)
+        except ssl.SSLEOFError as error:
+            # OpenSSL 3 names a bare TCP close; a reset carries no reason. Older
+            # releases cannot tell them apart, so both end the stream there.
+            if error.reason is None and ssl.OPENSSL_VERSION_INFO >= (3,):
+                raise
+            data = b""
         self.buffer.extend(data)
         return bool(data)
 
@@ -139,23 +147,23 @@ class _Stream:
         del self.buffer[:size]
         return data
 
-    def line(self, limit: int, eof: ErrorCode) -> bytes:
-        """Return one line including its LF; ``eof`` is the code for an early close."""
+    def line(self, limit: int) -> bytes:
+        """Return one line including its LF."""
         start = 0
         while (end := self.buffer.find(b"\n", start)) < 0:
             if len(self.buffer) > limit:
                 raise SafeFetchError("RESPONSE_PROTOCOL")
             start = len(self.buffer)
             if not self.fill():
-                raise SafeFetchError(eof)
+                raise SafeFetchError("RESPONSE_PROTOCOL")
         if end >= limit:
             raise SafeFetchError("RESPONSE_PROTOCOL")
         return self.take(end + 1)
 
-    def exactly(self, size: int, eof: ErrorCode) -> Iterator[bytes]:
+    def exactly(self, size: int) -> Iterator[bytes]:
         while size:
             if not self.buffer and not self.fill():
-                raise SafeFetchError(eof)
+                raise SafeFetchError("RESPONSE_PROTOCOL")
             data = self.take(min(size, 16384))
             size -= len(data)
             yield data
@@ -175,11 +183,11 @@ class _Head:
         return [value for key, value in self.fields if key == name]
 
 
-def _fields(stream: _Stream, budget: int, eof: ErrorCode) -> tuple[list[tuple[str, str]], int]:
+def _fields(stream: _Stream, budget: int) -> tuple[list[tuple[str, str]], int]:
     """Read field lines up to the empty line, returning the unused byte budget."""
     fields: list[tuple[str, str]] = []
     while True:
-        line = stream.line(budget, eof)
+        line = stream.line(budget)
         budget -= len(line)
         if line == b"\r\n":
             return fields, budget
@@ -194,7 +202,7 @@ def _read_head(stream: _Stream) -> _Head:
     """Return the final response head, skipping interim ones."""
     budget = _LIMIT
     while True:
-        line = stream.line(budget, "CONNECTION")
+        line = stream.line(budget)
         budget -= len(line)
         match = _STATUS_LINE.fullmatch(line)
         if match is None:
@@ -202,7 +210,7 @@ def _read_head(stream: _Stream) -> _Head:
         status = int(match[1])
         if status == 101 or not 100 <= status <= 599:
             raise SafeFetchError("RESPONSE_PROTOCOL")
-        fields, budget = _fields(stream, budget, "CONNECTION")
+        fields, budget = _fields(stream, budget)
         if status >= 200:
             reason = (match[2] or b"").decode("latin-1").strip(_OWS)
             return _Head(status, reason, tuple(fields))
@@ -210,16 +218,16 @@ def _read_head(stream: _Stream) -> _Head:
 
 def _chunked(stream: _Stream) -> Iterator[bytes]:
     while True:
-        match = _CHUNK_LINE.fullmatch(stream.line(_LIMIT, "RESPONSE_PROTOCOL"))
+        match = _CHUNK_LINE.fullmatch(stream.line(_LIMIT))
         if match is None:
             raise SafeFetchError("RESPONSE_PROTOCOL")
         size = int(match[1], 16)
         if not size:
             break
-        yield from stream.exactly(size, "RESPONSE_PROTOCOL")
-        if b"".join(stream.exactly(2, "RESPONSE_PROTOCOL")) != b"\r\n":
+        yield from stream.exactly(size)
+        if b"".join(stream.exactly(2)) != b"\r\n":
             raise SafeFetchError("RESPONSE_PROTOCOL")
-    _fields(stream, _LIMIT, "RESPONSE_PROTOCOL")
+    _fields(stream, _LIMIT)
 
 
 def _framed(stream: _Stream, length: int | None, chunked: bool) -> Iterator[bytes]:
@@ -227,7 +235,7 @@ def _framed(stream: _Stream, length: int | None, chunked: bool) -> Iterator[byte
     if chunked:
         yield from _chunked(stream)
     elif length is not None:
-        yield from stream.exactly(length, "RESPONSE_PROTOCOL")
+        yield from stream.exactly(length)
     else:
         yield from stream.until_close()
     if stream.buffer:
@@ -272,13 +280,13 @@ def _receive(stream: _Stream, config: RequestConfiguration) -> Response | str:
     headers = tuple((name, value) for name, value in head.fields if name not in excluded)
     body = None
     if config.method != "HEAD" and head.status not in (204, 304):
-        if head.status == 205:
-            # No body is exposed, but a framed one must still arrive complete.
-            for _ in _framed(stream, length, chunked):
-                pass
-        else:
-            chunks = _framed(stream, length, chunked)
+        chunks = _framed(stream, length, chunked)
+        if head.status != 205:
             body = decode(chunks, coding, config.max_response_bytes)
+        elif (first := next(chunks, None)) is not None:
+            # No body is exposed, but any bytes get the same checks. None at all
+            # is a normal 205, whatever coding it declares.
+            decode(itertools.chain((first,), chunks), coding, config.max_response_bytes)
     return Response(head.status, head.reason, headers, body)
 
 
@@ -302,7 +310,8 @@ def request_peer(target: ValidatedUrl, peer: str, config: RequestConfiguration,
             context = ssl.create_default_context()
             try:
                 tls = stack.enter_context(context.wrap_socket(
-                    sock, server_hostname=target.hostname, do_handshake_on_connect=False))
+                    sock, server_hostname=target.hostname, do_handshake_on_connect=False,
+                    suppress_ragged_eofs=False))
                 _attempt(tls, tls.do_handshake, selectors.EVENT_READ, remaining)
             except (ssl.SSLError, OSError):
                 remaining()
@@ -316,9 +325,15 @@ def request_peer(target: ValidatedUrl, peer: str, config: RequestConfiguration,
                    "User-Agent: safe-fetch-guard/0.1.0\r\nAccept: */*\r\n"
                    "Accept-Encoding: gzip, deflate\r\nConnection: close\r\n\r\n")
         pending = memoryview(request.encode("ascii"))
-        while pending:
-            sent = _attempt(sock, lambda: sock.send(pending), selectors.EVENT_WRITE, remaining)
-            pending = pending[sent:]
-        response = _receive(_Stream(sock, remaining), config)
+        try:
+            while pending:
+                sent = _attempt(sock, lambda: sock.send(pending), selectors.EVENT_WRITE, remaining)
+                pending = pending[sent:]
+            response = _receive(_Stream(sock, remaining), config)
+        except OSError:
+            # The connection is usable by now: a reset or failed transfer is the
+            # peer breaking the exchange, as the TypeScript transport reports it.
+            remaining()
+            raise SafeFetchError("RESPONSE_PROTOCOL") from None
         remaining()
         return response
