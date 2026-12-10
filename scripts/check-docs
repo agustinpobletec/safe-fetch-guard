@@ -168,6 +168,14 @@ def version_errors(package, lock):
     return errors
 
 
+def publish_path_errors(workflow):
+    """npm reads a bare "dir/file.tgz" as a GitHub repository, so require the "./"."""
+    errors = []
+    if "archives=(./release-assets/*.tgz)" not in workflow:
+        errors.append('release.yml must publish the tarball through a "./" path')
+    return errors
+
+
 def main():
     errors = []
     package = json.loads((PACKAGE_DIR / "package.json").read_text(encoding="utf-8"))
@@ -179,6 +187,8 @@ def main():
         errors.append("the published TypeScript package has a runtime dependency")
 
     errors.extend(version_errors(package, lock))
+    errors.extend(publish_path_errors(
+        (ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")))
 
     options_source = (PACKAGE_DIR / "src/options.ts").read_text(encoding="utf-8")
     defaults = {

@@ -270,9 +270,10 @@ jobs:
         run: |
           set -euo pipefail
           shopt -s nullglob
-          archives=(release-assets/*.tgz)
+          # The leading "./" is required: npm reads a bare "dir/file.tgz" as a GitHub repository.
+          archives=(./release-assets/*.tgz)
           test "${#archives[@]}" -eq 1
-          npm publish "${archives[0]}" --access public
+          npm publish "${archives[0]}" --access public --ignore-scripts
       - name: Publish the GitHub release after npm succeeds
         env:
           GH_TOKEN: ${{ github.token }}
