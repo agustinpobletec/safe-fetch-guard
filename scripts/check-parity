@@ -75,7 +75,7 @@ def check_known_divergences():
         ["node", "--input-type=module", "-e", script, "--", *urls], cwd=ROOT, text=True))
     ada_major = int(reference["ada"].split(".")[0])
     mismatches = []
-    for url, observed in zip(urls, reference["outcomes"]):
+    for url, observed in zip(urls, reference["outcomes"], strict=True):
         expected = "allow" if url in KNOWN_URL_DIVERGENCES else "HOST"
         if ada_major < 3 and url in OLDER_ADA_REJECTIONS:
             expected = "INVALID_URL"

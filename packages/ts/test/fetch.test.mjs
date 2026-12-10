@@ -236,8 +236,9 @@ test('cancellation survives a runtime whose AbortSignal.any reads caller members
     const controller = new AbortController()
     Object.defineProperty(controller.signal, 'aborted', {get})
     assert.equal((await harness().fetch({signal: controller.signal})).status, 200)
-    const pending = harness(undefined, () => new Promise(() => {})).fetch({signal: controller.signal, timeoutMs: 2000})
-    controller.abort()
+    // Abort with the request in flight, where only the signal subscription can notice it.
+    const pending = harness(undefined, () => new Promise(() => { setImmediate(() => controller.abort()) }))
+      .fetch({signal: controller.signal, timeoutMs: 2000})
     await assert.rejects(pending, {code: 'ABORTED'})
   }
 })
