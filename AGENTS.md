@@ -31,7 +31,7 @@ Defensive SSRF library: a zero-runtime-dependency TypeScript package (ESM + CJS,
 | One file | `npm run build; node --test test/<name>.test.mjs` |
 | Packaged-archive consumer check | `npm run verify:pack` |
 
-Python (`packages/py`, Phase 6, not wired into `check-all`): install pinned dev tools from `packages/py/requirements-dev.txt`, then run `python -m ruff check packages/py/src packages/py/tests`, `python -m mypy` in `packages/py`, `python -m unittest discover -s packages/py/tests`, and use `scripts/check-parity`, `scripts/check-python-coverage <coverage.json>` and `scripts/verify-python-pack`.
+Python (`packages/py`, not wired into `check-all`): install pinned dev tools from `packages/py/requirements-dev.txt`, then run `python -m ruff check packages/py/src packages/py/tests`, `python -m mypy` in `packages/py`, `python -m unittest discover -s packages/py/tests` with `PYTHONPATH=packages/py/src` (or the package installed), and use `scripts/check-parity`, `scripts/check-python-coverage <coverage.json>` and `scripts/verify-python-pack`.
 
 ## Gotchas
 
