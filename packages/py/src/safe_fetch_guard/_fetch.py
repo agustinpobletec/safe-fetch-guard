@@ -12,7 +12,9 @@ from ._errors import SafeFetchError
 from ._options import RequestConfiguration, snapshot_options
 from ._resolver import Lookup, Remaining, native_lookup, resolve_peers
 from ._transport import DialFailure, Response
-from ._url import ValidatedUrl, compile_policy, validate_compiled
+from ._url import Policy, ValidatedUrl, compile_policy, validate_compiled
+
+Request = Callable[[ValidatedUrl, str, RequestConfiguration, Remaining], Response | str]
 
 
 def _redirect(location: str, base: ValidatedUrl) -> str:
@@ -37,7 +39,7 @@ def run_fetch(
     input: str,
     options: object,
     lookup: Lookup,
-    request: Callable[[ValidatedUrl, str, RequestConfiguration, Remaining], Response | str],
+    request: Request,
 ) -> Response:
     started = monotonic()
     config = snapshot_options(options)
@@ -52,6 +54,25 @@ def run_fetch(
             raise SafeFetchError("TIMEOUT")
         return seconds
 
+    try:
+        return _follow(input, config, policy, lookup, request, remaining)
+    except SafeFetchError:
+        raise
+    except Exception:
+        pass
+    # Raised outside the handler so that no unexpected detail is attached.
+    remaining()
+    raise SafeFetchError("CONNECTION")
+
+
+def _follow(
+    input: str,
+    config: RequestConfiguration,
+    policy: Policy,
+    lookup: Lookup,
+    request: Request,
+    remaining: Remaining,
+) -> Response:
     remaining()
     target = validate_compiled(input, policy)
     for hop in range(config.max_redirects + 1):
@@ -61,17 +82,9 @@ def run_fetch(
             remaining()
             try:
                 result = request(target, peer, config, remaining)
-            except Exception as error:
+            except DialFailure:
                 remaining()
-                if isinstance(error, SafeFetchError):
-                    raise
-                if isinstance(error, DialFailure):
-                    continue
-                failure = True
-            else:
-                failure = False
-            if failure:
-                raise SafeFetchError("CONNECTION")
+                continue
             remaining()
             if not isinstance(result, str):
                 return result if result.url else replace(result, url=target.href)

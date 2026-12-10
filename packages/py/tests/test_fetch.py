@@ -13,6 +13,27 @@ class FetchTests(unittest.TestCase):
                       lambda *args: self.fail("dialed"))
         self.assertEqual(error.exception.code, "ADDRESS")
 
+    def test_unexpected_failures_are_wrapped(self):
+        def exhausted(**kwargs):
+            raise RuntimeError("SECRET can't start new thread")
+        def public(name):
+            return [("8.8.8.8", 4)]
+        def run(options, request):
+            with self.assertRaises(SafeFetchError) as error:
+                run_fetch("https://fixture.example", options, public, request)
+            self.assertIsNone(error.exception.__context__)
+            return error.exception.code
+        with patch("safe_fetch_guard._resolver.Thread", exhausted):
+            self.assertEqual(run({}, lambda *args: self.fail("dialed")), "CONNECTION")
+        self.assertEqual(run({}, lambda *args: exhausted()), "CONNECTION")
+        # Cancellation takes precedence over the unexpected failure.
+        signal = Event()
+        def cancel(**kwargs):
+            signal.set()
+            raise RuntimeError("SECRET")
+        with patch("safe_fetch_guard._resolver.Thread", cancel):
+            self.assertEqual(run({"signal": signal}, lambda *args: ""), "ABORTED")
+
     def test_downgrade(self):
         names = []
         def lookup(name):
