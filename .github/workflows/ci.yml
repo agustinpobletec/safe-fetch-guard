@@ -97,6 +97,20 @@ jobs:
         env:
           PYTHONPATH: packages/py/src
         run: python -B -m unittest discover -s packages/py/tests -v
+      # actions/setup-node v7.2.0; tag ref resolves directly to a commit.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: packages/ts/package-lock.json
+      - name: Build the TypeScript reference
+        working-directory: packages/ts
+        shell: bash
+        run: |
+          npm ci --ignore-scripts
+          npm run build
+      - name: Check parity with the reference on this interpreter
+        run: python -B scripts/check-parity
       - name: Python coverage gate
         if: matrix.version == '3.12'
         env:

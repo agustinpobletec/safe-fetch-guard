@@ -14,9 +14,13 @@ updates:
     schedule:
       interval: weekly
     groups:
+      # Majors arrive as separate pull requests so one cannot block the other updates.
       python-development:
         patterns:
           - "*"
+        update-types:
+          - minor
+          - patch
   - package-ecosystem: github-actions
     directory: /
     schedule:
