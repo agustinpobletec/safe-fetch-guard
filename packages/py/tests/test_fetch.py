@@ -23,8 +23,15 @@ class FetchTests(unittest.TestCase):
                 run_fetch("https://fixture.example", options, public, request)
             self.assertIsNone(error.exception.__context__)
             return error.exception.code
-        with patch("safe_fetch_guard._resolver.Thread", exhausted):
-            self.assertEqual(run({}, lambda *args: self.fail("dialed")), "CONNECTION")
+        with patch("safe_fetch_guard._resolver.Thread") as thread, \
+                patch("safe_fetch_guard._resolver._slots") as slots:
+            slots.acquire.return_value = True
+            thread.return_value.start.side_effect = exhausted
+            dialed = []
+            self.assertEqual(run({}, lambda *args: dialed.append(args)), "CONNECTION")
+            thread.return_value.start.assert_called_once_with()
+            slots.release.assert_called_once_with()
+            self.assertEqual(dialed, [])
         self.assertEqual(run({}, lambda *args: exhausted()), "CONNECTION")
         # Cancellation takes precedence over the unexpected failure.
         signal = Event()
@@ -161,9 +168,12 @@ class FetchTests(unittest.TestCase):
             self.assertEqual(error.exception.code, expected)
         signal = Event()
         signal.set()
+        calls = []
         with self.assertRaises(SafeFetchError) as error:
-            run_fetch("http://example.com", {"signal":signal}, lambda _: self.fail(), lambda *args: self.fail())
+            run_fetch("http://example.com", {"signal":signal},
+                      lambda _: calls.append("lookup"), lambda *args: calls.append("dial"))
         self.assertEqual(error.exception.code, "ABORTED")
+        self.assertEqual(calls, [])
 
     def test_public_safe_fetch_uses_native_seams(self):
         from safe_fetch_guard._transport import Response
