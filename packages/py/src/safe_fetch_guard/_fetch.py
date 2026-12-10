@@ -107,6 +107,7 @@ def _follow(
     raise SafeFetchError("REDIRECT_LIMIT")
 
 
+@redacted
 def safe_fetch(input: str, **options: object) -> Response:
     from ._transport import request_peer
     return run_fetch(input, options, native_lookup, request_peer)

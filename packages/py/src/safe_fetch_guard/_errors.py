@@ -71,6 +71,8 @@ def redacted(function: Callable[_P, _R]) -> Callable[_P, _R]:
             return function(*args, **kwargs)
         except SafeFetchError as error:
             code, option = error.code, error._option
+        # The traceback keeps this frame, so it must not hold the caller's input.
+        del args, kwargs
         raise SafeFetchError(code, option)
 
     return wrapper

@@ -82,6 +82,26 @@ class ParityGaps(unittest.TestCase):
             assert not isinstance(response, str)
             self.assertEqual(response.body, b"ok")
 
+    def test_response_whitespace_matches_the_reference(self) -> None:
+        def get(wire: bytes) -> object:
+            with loopback([wire]) as port:
+                return fetch(port)
+
+        ok = b"Content-Length: 2\r\n\r\nok"
+        for value in (b"chunked\t", b"chunked \t", b"chunked\xa0"):
+            with self.subTest(value=value), self.assertRaises(SafeFetchError) as caught:
+                get(b"HTTP/1.1 200 OK\r\nTransfer-Encoding: " + value
+                    + b"\r\n\r\n2\r\nok\r\n0\r\n\r\n")
+            self.assertEqual(caught.exception.code, "RESPONSE_PROTOCOL")
+        with self.assertRaises(SafeFetchError) as caught:
+            get(b"HTTP/1.1 301 M\r\nLocation: \xa0\r\n\r\n")
+        self.assertEqual(caught.exception.code, "REDIRECT")
+        for line, reason in ((b"200  OK  ", " OK  "), (b"200 \tOK\t", "\tOK\t")):
+            response = get(b"HTTP/1.1 " + line + b"\r\n" + ok)
+            self.assertEqual(getattr(response, "reason", None), reason)
+        response = get(b"HTTP/1.1 200 OK\r\nConnection: \xa0x\xa0\r\nx: 1\r\n" + ok)
+        self.assertEqual(getattr(response, "headers", None), ())
+
 
 if __name__ == "__main__":
     unittest.main()

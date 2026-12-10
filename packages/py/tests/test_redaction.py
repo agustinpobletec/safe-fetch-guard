@@ -28,13 +28,21 @@ class Redaction(unittest.TestCase):
         self.assertIsNone(error.__context__)
         files = [frame.filename for frame in traceback.extract_tb(error.__traceback__)]
         self.assertEqual([name for name in files if name.endswith(INTERNAL)], [])
-        self.assertNotIn("SECRET", "".join(traceback.format_exception(error)))
+        self.assertNotIn("SECRET", "".join(traceback.format_exception_only(error)))
+        held = [repr(value) for frame, _ in traceback.walk_tb(error.__traceback__)
+                if "safe_fetch_guard" in frame.f_code.co_filename
+                for value in frame.f_locals.values()]
+        self.assertNotIn("SECRET", "".join(held))
         self.assertEqual(pickle.loads(pickle.dumps(error)).code, code)
 
     def check(self, code, call) -> None:  # type: ignore[no-untyped-def]
-        with self.assertRaises(SafeFetchError) as caught:
+        # assertRaises would drop the traceback that this inspects.
+        try:
             call()
-        self.assert_clean(caught.exception, code)
+        except SafeFetchError as error:
+            self.assert_clean(error, code)
+        else:
+            self.fail("no error raised")
 
     def test_raw_causes_from_the_exchange_are_dropped(self) -> None:
         def raw(*args: object) -> Response:
@@ -83,6 +91,8 @@ class Redaction(unittest.TestCase):
         self.check("HOST", lambda: validate_url("http://[zz]SECRET/"))
         self.check("INVALID_POLICY", lambda: validate_url("https://8.8.8.8/", {"SECRET": 1}))
         self.check("INVALID_POLICY", lambda: safe_fetch("https://8.8.8.8/", SECRET=1))
+        self.check("CREDENTIALS", lambda: safe_fetch("https://user:SECRET@example.com/"))
+        self.check("CREDENTIALS", lambda: validate_url("https://user:SECRET@example.com/"))
         self.check("ADDRESS", lambda: safe_fetch_httpx("http://127.0.0.1/SECRET"))
         self.check("ADDRESS", lambda: safe_fetch_requests("http://127.0.0.1/SECRET"))
         self.check("ADDRESS", lambda: safe_fetch_httpx(long.replace("8.8.8.8", "127.0.0.1")))

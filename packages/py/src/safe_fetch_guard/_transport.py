@@ -79,6 +79,8 @@ def decode(chunks: Iterator[bytes], coding: str, limit: int) -> bytes:
 # line and for the trailer section.
 _LIMIT = 16384
 _OWS = " \t"
+# The whitespace the reference trims from a Latin-1 header value.
+_TRIMMED = _OWS + "\xa0"
 _STATUS_LINE = re.compile(
     rb"HTTP/(?:0\.9|1\.0|1\.1|2\.0) ([0-9]{3})(?: ([\t\x20-\x7e\x80-\xff]*))?\r\n")
 _FIELD_LINE = re.compile(rb"([!#$%&'*+\-.^_`|~0-9A-Za-z]+):([\t\x20-\x7e\x80-\xff]*)\r\n")
@@ -210,8 +212,10 @@ def _fields(stream: _Stream, budget: int) -> tuple[list[tuple[str, str]], int]:
         match = _FIELD_LINE.fullmatch(line)
         if match is None:
             raise SafeFetchError("RESPONSE_PROTOCOL")
-        value = match[2].decode("latin-1").strip(_OWS)
-        fields.append((match[1].decode("ascii").lower(), value))
+        name = match[1].decode("ascii").lower()
+        value = match[2].decode("latin-1").lstrip(_OWS)
+        # A tab after the coding stops the reference parser from reading it as chunked.
+        fields.append((name, value.rstrip(" " if name == "transfer-encoding" else _OWS)))
 
 
 def _read_head(stream: _Stream) -> _Head:
@@ -229,7 +233,7 @@ def _read_head(stream: _Stream) -> _Head:
         if status == 101 or not 100 <= status <= 599:
             raise SafeFetchError("RESPONSE_PROTOCOL")
         fields, budget = _fields(stream, budget)
-        head = _Head(status, (match[2] or b"").decode("latin-1").strip(_OWS), tuple(fields))
+        head = _Head(status, (match[2] or b"").decode("latin-1"), tuple(fields))
         if status >= 200:
             return head
         _check_interim(line[:8], head)
@@ -300,7 +304,7 @@ def _receive(stream: _Stream, config: RequestConfiguration) -> Response | str:
     length, chunked = _framing(head)
     if head.status in (301, 302, 303, 307, 308):
         locations = head.values("location")
-        if len(locations) != 1 or not locations[0]:
+        if len(locations) != 1 or not locations[0].strip(_TRIMMED):
             raise SafeFetchError("REDIRECT")
         return locations[0]
     codings = head.values("content-encoding") or ["identity"]
@@ -309,7 +313,7 @@ def _receive(stream: _Stream, config: RequestConfiguration) -> Response | str:
         raise SafeFetchError("RESPONSE_ENCODING")
     excluded = set(_EXCLUDED)
     for field in head.values("connection"):
-        excluded.update(token.strip(_OWS).lower() for token in field.split(","))
+        excluded.update(token.strip(_TRIMMED).lower() for token in field.split(","))
     if coding != "identity":
         excluded.add("content-encoding")
     headers = tuple((name, value) for name, value in head.fields if name not in excluded)
