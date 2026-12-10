@@ -284,7 +284,7 @@ Phase 5 merged into main in commit 0ea6ee13d2b4dbb0c5b3fd3a3049fb17ba95ebe2. [Ma
 | Not yet reached on Node 22 | `AbortSignal.any` reads the caller's public members | Platform state polled as a backstop | Node 22 source reading and a simulated test |
 
 - **Never run on `d8502de`:** parity on Linux Python 3.10-3.14 and the 3.12 coverage and distribution steps; type check onwards on 3.15; TypeScript tests, package check and docs on Node 22.
-- **Local checks after the fixes (Windows, Node 26, CPython 3.12):** TypeScript 191 tests; Python 119 tests, Ruff, strict mypy; hashed install in a new virtual environment; CPython 3.15 dependency resolution for Linux and Windows (resolution only).
+- **Local checks after the fixes (Windows, Node 26, CPython 3.12):** TypeScript 191 tests and `check-all`; Python 119 tests, Ruff, strict mypy; one independent review of the fix diff, which found a weak test and a weak parity loop (both fixed); hashed install in a new virtual environment; CPython 3.15 dependency resolution for Linux and Windows (resolution only).
 - **Privacy:** the local path was removed from the current tree. It remains in pushed history from commit `4809595`; review before making the repository public.
 - **Open, not CI-blocking:** `test_send`, `test_unexpected_failures_are_wrapped` and the TLS fail-closed tests can pass without exercising their claim, and the shared loopback fixture hides server errors. CPython 3.10 reached end of life on 2026-10-01; its job stays non-blocking until the owner decides.
 - **Next owner.** Read the next CI run. Merge, tags and publication remain unauthorized.

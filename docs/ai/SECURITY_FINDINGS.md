@@ -10,7 +10,7 @@ Findings from the Phase 6 reviews. Severity is the one assigned by the verifier 
 | R3 | Third review of `62143bf^..880e8fa` (8 findings) | R4 |
 | R4 | Focused review of the R3 fixes (3 findings) | R5, limited to the head inspection |
 | R5 | Last pass on `e622575` (2 findings) | None: these two fixes have regression tests but no independent review |
-| CI | Run 26 on `d8502de` and its investigation (6 findings) | Next CI run |
+| CI | Run 26 on `d8502de` and its investigation and its review (8 findings) | Next CI run |
 
 ## R1
 
@@ -101,13 +101,15 @@ Findings from the Phase 6 reviews. Severity is the one assigned by the verifier 
 
 | ID | Severity | Finding | Fix | Commit | Regression test | Duplicate of | State | Fix reviewed by |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| CI-01 | medium | Reset tests sent a normal close on Linux | Native `linger` layout, armed state asserted | 5ee401a | `test_reset_is_a_protocol_error` | — | Fixed (Linux run pending) | Pending |
-| CI-02 | low | The pinned `typing_extensions` cannot be imported on CPython 3.15 | Pin 4.16.0 | 586c14e | — | — | Fixed (3.15 run pending) | Pending |
-| CI-03 | low | Reference outcomes differ by `ada` major and parity named no URL | Assert per major and print every mismatch | 8f1f2be | `check-parity` | — | Accepted divergence (Node 22 run pending) | Pending |
-| CI-04 | medium | On Node 22 a hostile signal member broke the request or lost a later abort | Poll the platform state | 2f9a7a8 | `AbortSignal.any reads caller members` | — | Fixed (Node 22 run pending) | Pending |
-| CI-05 | low | A send failure test passed without the injected failure | Valid peer response and call assertion | ef69ac7 | `test_send_failure_is_a_protocol_error` | — | Fixed | Pending |
+| CI-01 | medium | Reset tests sent a normal close on Linux | Native `linger` layout, armed state asserted | 5ee401a | `test_reset_is_a_protocol_error` | — | Fixed (Linux run pending) | CI review |
+| CI-02 | low | The pinned `typing_extensions` cannot be imported on CPython 3.15 | Pin 4.16.0 | 586c14e | — | — | Fixed (3.15 run pending) | CI review |
+| CI-03 | low | Reference outcomes differ by `ada` major and parity named no URL | Assert per major and print every mismatch | 8f1f2be | `check-parity` | — | Accepted divergence (Node 22 run pending) | CI review |
+| CI-04 | medium | On Node 22 a hostile signal member broke the request or lost a later abort | Poll the platform state | 2f9a7a8 | `AbortSignal.any reads caller members` | — | Fixed (Node 22 run pending) | CI review |
+| CI-05 | low | A send failure test passed without the injected failure | Valid peer response and call assertion | ef69ac7 | `test_send_failure_is_a_protocol_error` | — | Fixed | CI review |
 | CI-06 | low | Other Python tests and the loopback fixture can hide a missing behaviour | None yet | — | — | — | Open | — |
+| CI-07 | medium | The new cancellation test passed without the polling backstop | Abort with the request in flight; checked by removing the poll | — | `AbortSignal.any reads caller members` | — | Fixed | Not independently reviewed |
+| CI-08 | low | The reworked parity loop would ignore missing reference outcomes | Strict zip | — | `check-parity` | — | Fixed | Not independently reviewed |
 
 ## Totals
 
-61 entries, of which 8 are marked as duplicates, leaving 53 distinct problems. R1-10 and CI-03 are accepted, fail-closed divergences, and CI-06 is open.
+63 entries, of which 8 are marked as duplicates, leaving 55 distinct problems. R1-10 and CI-03 are accepted, fail-closed divergences, and CI-06 is open.
