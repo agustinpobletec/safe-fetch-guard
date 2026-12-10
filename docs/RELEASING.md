@@ -40,3 +40,17 @@ The workflow also attaches `SHA256SUMS.txt` and an SBOM to the GitHub release. T
 ## If a release has a security problem
 
 Stop further releases from the affected workflow, preserve the run and artifact evidence, and coordinate through GitHub Private Vulnerability Reporting once it is enabled. Publish a corrected version rather than trying to reuse an already published version. Do not unpublish or deprecate a package without reviewing npm's current policy and the impact on consumers.
+
+## Releasing the Python package
+
+This is a prepared procedure. Nothing has been published to PyPI, the workflow has never run, and it has not been checked by a workflow linter.
+
+`.github/workflows/release-python.yml` starts only from **Run workflow**; no push or tag event triggers it. Its tags use `py-vX.Y.Z`, which does not match the `v*.*.*` trigger of the npm workflow.
+
+1. Set the version in `packages/py/pyproject.toml`, merge the reviewed change to `main`, and confirm CI is green.
+2. Push the tag `py-vX.Y.Z` for that `main` commit.
+3. Open **Actions** → **Prepare and publish Python release** → **Run workflow** and select the tag. With any confirmation text other than `PUBLISH py-vX.Y.Z`, the run only builds, verifies and stores the wheel, sdist and checksums.
+4. To publish, enter `PUBLISH py-vX.Y.Z` and approve the `pypi-release` environment. The publish job rechecks the file set, checksums and tag commit, then uploads with OIDC trusted publishing. No API token is used.
+5. Confirm the PyPI project page and record the run, commit, tag and checksums.
+
+A PyPI version cannot be uploaded again after publication. If a run fails during upload, check what PyPI accepted before doing anything else.

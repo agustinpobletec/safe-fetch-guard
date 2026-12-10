@@ -1,5 +1,6 @@
 """Build and inspect the Python artifacts, then install each offline in a fresh venv."""
 
+import argparse
 import hashlib
 import importlib.metadata
 import os
@@ -80,6 +81,11 @@ def verify(wheel: Path, sdist: Path) -> None:
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--outdir", type=Path, help="copy the verified wheel and sdist here")
+    export = parser.parse_args().outdir
+    if export is not None and export.exists() and any(export.iterdir()):
+        raise ValueError("Output directory must be empty")
     if importlib.metadata.version("flit_core") != BACKEND_VERSION:
         raise ValueError("Install the pinned build backend before verification")
     with tempfile.TemporaryDirectory() as name:
@@ -119,6 +125,10 @@ def main() -> None:
                 "assert callable(safe_fetch) and issubclass(SafeFetchError, Exception)",
                 cwd=working)
             print(kind, hashlib.sha256(archive.read_bytes()).hexdigest())
+        if export is not None:
+            export.mkdir(parents=True, exist_ok=True)
+            for archive in (wheel, sdist):
+                shutil.copy2(archive, export / archive.name)
 
 
 if __name__ == "__main__":

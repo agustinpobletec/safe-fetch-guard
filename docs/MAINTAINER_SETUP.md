@@ -64,6 +64,16 @@ This is a manual prerequisite; the workflow cannot protect an environment that h
 
 npm trusted publishing uses short-lived OIDC credentials and requires a GitHub-hosted runner and npm CLI 11.5.1 or later. npm's [trusted publisher guide](https://docs.npmjs.com/trusted-publishers/) explains the one-time setup and [automatic provenance conditions](https://docs.npmjs.com/trusted-publishers/#automatic-provenance-generation); provenance is not generated from a private repository. The first successful publish must happen within two days of creating a trusted publisher configuration. See npm's [2FA setup guide](https://docs.npmjs.com/configuring-two-factor-authentication/) for recovery guidance.
 
+## Protected PyPI release environment
+
+All of these are manual prerequisites for `release-python.yml`.
+
+1. Create the environment `pypi-release` under **Settings** → **Environments**, add required reviewers and restrict deployment to `py-v*` tags. If the plan does not offer protection rules, keep publication disabled.
+2. Enable two-factor authentication on the PyPI account.
+3. On PyPI, add a [pending trusted publisher](https://docs.pypi.org/trusted-publishers/creating-a-project-through-oidc/) for project `safe-fetch-guard`: owner `agustinpobletec`, repository `safe-fetch-guard`, workflow `release-python.yml`, environment `pypi-release`. A pending publisher does not reserve the name, and name availability has not been verified.
+4. Only when publishing is authorized, set the repository variable `PYPI_TRUSTED_PUBLISHING_ENABLED` to `true`.
+5. Add a tag ruleset for `py-v*` that restricts updates and deletions, as described below for npm tags.
+
 ## Protect release tags
 
 The workflow compares the tag commit across verification and publication, but a tag could still be moved after a workflow check. Add a tag ruleset to prevent that:
