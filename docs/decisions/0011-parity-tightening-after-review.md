@@ -23,7 +23,7 @@ Both languages apply these rules.
 - Dial failures stay `CONNECTION` and handshake failures stay `TLS`.
 - A policy value that `validateUrl` rejects is also rejected by `safeFetch`.
 
-A `Transfer-Encoding` of `chunked` followed by a tab is also `RESPONSE_PROTOCOL` in both. Node trims the tab from the header it exposes, but its parser has already framed the body until close, so the reference inspects the raw response head.
+A `Transfer-Encoding` of `chunked` followed by a tab is also `RESPONSE_PROTOCOL` in both. Node trims the tab from the header it exposes, but its parser has already framed the body until close, so the reference inspects the raw response head. That inspection also refuses any status line other than `HTTP/x.y`, which covers the `RTSP` and `ICE` lines Node accepts, and a head larger than 64 KiB on the wire, because Node's limit does not count whitespace padding.
 
 ## Alternatives considered
 
@@ -33,7 +33,7 @@ A `Transfer-Encoding` of `chunked` followed by a tab is also `RESPONSE_PROTOCOL`
 ## Known divergences left open
 
 - Python rejects ASCII `xn--` labels that TypeScript accepts. It fails closed; see [ADR 0012](0012-python-rejects-unverified-idn-labels.md).
-- Python rejects, and TypeScript accepts, surplus bytes that have already arrived after a complete response, a bare line feed before the status line, an empty chunk extension name and an `RTSP/` status line.
+- Python rejects, and TypeScript accepts, surplus bytes that have already arrived after a complete response, a bare line feed before the status line, an empty chunk extension name.
 - Python rejects Brotli ([ADR 0009](0009-python-core-and-parity.md)).
 - The 16 KiB header limit is counted differently. Python counts every raw byte of every head, interim heads included. Node does not count padding or line bytes the same way and does not add interim heads, so TypeScript accepts some responses that Python rejects.
 - A reset that arrives immediately after a complete response, and a body that is both badly coded and mis-framed near the `maxResponseBytes` drain limit, can give different codes depending on packet timing.

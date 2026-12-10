@@ -639,6 +639,21 @@ test("a transfer coding the parser does not read as chunked is a protocol error"
     async pending => assert.equal(await (await pending).response.text(), "hi"));
 });
 
+test("only HTTP status lines are accepted, so no other protocol can hide a final head", async () => {
+  const final = "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\t\r\n\r\n5\r\nab";
+  for (const protocol of ["RTSP/1.0", "RTSP/2.0", "ICE/1.0"]) {
+    await wire([`${protocol} 100 Continue\r\nConnection: keep-alive\r\n\r\n${final}`], rejectsWith("RESPONSE_PROTOCOL"));
+    await wire([`${protocol} 200 OK\r\nContent-Length: 2\r\n\r\nok`], rejectsWith("RESPONSE_PROTOCOL"));
+  }
+});
+
+test("a head padded with whitespace past the raw limit is a protocol error", async () => {
+  await wire([`HTTP/1.1 200 OK\r\nX:${" ".repeat(70_000)}a\r\nContent-Length: 0\r\n\r\n`],
+    rejectsWith("RESPONSE_PROTOCOL"));
+  await wire([`HTTP/1.1 200 OK\r\nX:${" ".repeat(20_000)}a\r\nContent-Length: 2\r\n\r\nok`],
+    async pending => assert.equal(await (await pending).response.text(), "ok"));
+});
+
 test("a 205 body is checked for its coding and then discarded", async () => {
   const reset = (fields, body) => [
     ["HTTP/1.1 205 Reset", ...fields, `Content-Length: ${body.length}`, "", ""].join("\r\n"), body,

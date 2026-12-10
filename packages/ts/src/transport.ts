@@ -64,27 +64,32 @@ function classifyRequestError(
 }
 
 const TABBED_CODING = /\r\ntransfer-encoding:[^\r\n]*[^\t \r\n] *\t[\t ]*\r\n/i;
+const STATUS_LINE = /^HTTP\/\d\.\d ([1-9])\d\d[ \r]/;
+// Node's own limit does not count whitespace padding, so the raw head needs a bound of its own.
+const RAW_HEAD_LIMIT = 4 * HEADER_LIMIT;
 
-// Node trims a trailing tab before exposing a header, but its parser has already refused to read
-// such a value as chunked and frames the body until close. Only the raw final head shows it.
-function watchForTabbedCoding(socket: Socket): () => boolean {
+// Node hides two things about a head: it accepts RTSP and ICE status lines, and it trims a
+// trailing tab after its parser has refused to read the value as chunked, framing the body until
+// close. Both are visible only in the raw bytes. Anything not understood here is refused.
+function inspectHeads(socket: Socket, refuse: () => void): void {
   let pending = '';
-  let seen = false;
-  let tabbed = false;
-  socket.prependListener('data', (chunk: Buffer) => {
-    if (seen) return;
+  const stop = (accepted: boolean) => {
+    socket.removeListener('data', inspect);
+    pending = '';
+    if (!accepted) refuse();
+  };
+  const inspect = (chunk: Buffer) => {
     pending = (pending + chunk.toString('latin1')).replace(/^[\r\n]+/, '');
     for (let end = pending.indexOf('\r\n\r\n'); end >= 0; end = pending.indexOf('\r\n\r\n')) {
       const block = pending.slice(0, end + 2);
+      const status = STATUS_LINE.exec(block);
+      if (!status || block.length > RAW_HEAD_LIMIT) return stop(false);
+      if (status[1] !== '1') return stop(!TABBED_CODING.test(block));
       pending = pending.slice(end + 4).replace(/^[\r\n]+/, '');
-      if (/^HTTP\/\d\.\d 1\d\d/.test(block)) continue;
-      seen = true;
-      tabbed = TABBED_CODING.test(block);
-      pending = '';
-      return;
     }
-  });
-  return () => tabbed;
+    if (pending.length > RAW_HEAD_LIMIT) stop(false);
+  };
+  socket.prependListener('data', inspect);
 }
 
 function headerValues(message: http.IncomingMessage, name: string): string[] {
@@ -333,9 +338,8 @@ export function requestPeer(
     // Node silently drops headers past its count cap; the byte cap above is the only limit.
     request.maxHeadersCount = 0;
 
-    let hasTabbedCoding = () => false;
     request.on('socket', socket => {
-      hasTabbedCoding = watchForTabbedCoding(socket);
+      inspectHeads(socket, () => fail(new SafeFetchError('RESPONSE_PROTOCOL')));
       socket.once('connect', () => { tcpConnected = true; });
       if (socket instanceof TLSSocket) {
         socket.once('secureConnect', () => { secureConnected = true; });
@@ -359,7 +363,7 @@ export function requestPeer(
         }
         // Only chunked is decoded here; any other transfer coding would reach the caller raw.
         const transfer = headerValues(message, 'transfer-encoding');
-        if (transfer.length && (transfer.length > 1 || !/^chunked *$/i.test(transfer[0]!) || hasTabbedCoding())) {
+        if (transfer.length && (transfer.length > 1 || !/^chunked *$/i.test(transfer[0]!))) {
           throw new SafeFetchError('RESPONSE_PROTOCOL');
         }
         if (REDIRECT_STATUSES.has(status)) {

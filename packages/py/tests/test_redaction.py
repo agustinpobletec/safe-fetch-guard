@@ -97,6 +97,17 @@ class Redaction(unittest.TestCase):
         self.check("ADDRESS", lambda: safe_fetch_requests("http://127.0.0.1/SECRET"))
         self.check("ADDRESS", lambda: safe_fetch_httpx(long.replace("8.8.8.8", "127.0.0.1")))
 
+    def test_misuse_errors_hold_no_input_either(self) -> None:
+        try:
+            safe_fetch("https://user:SECRET@example.com/", "extra")  # type: ignore[call-arg]
+        except TypeError as error:
+            held = [repr(value) for frame, _ in traceback.walk_tb(error.__traceback__)
+                    if "safe_fetch_guard" in frame.f_code.co_filename
+                    for value in frame.f_locals.values()]
+            self.assertNotIn("SECRET", "".join(held))
+        else:
+            self.fail("no error raised")
+
 
 if __name__ == "__main__":
     unittest.main()

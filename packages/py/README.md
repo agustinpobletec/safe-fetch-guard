@@ -114,8 +114,7 @@ The TypeScript package is the reference. Python is stricter in these cases:
   letters, digits and hyphens. Other valid labels raise `HOST`
   ([ADR 0012](https://github.com/agustinpobletec/safe-fetch-guard/blob/main/docs/decisions/0012-python-rejects-unverified-idn-labels.md)).
 - Bytes that have already arrived after a complete response, a bare line feed
-  before the status line, an empty chunk extension name, an `RTSP/` status line,
-  and interim responses or blank lines that exceed the 16 KiB header budget
+  before the status line, an empty chunk extension name, and interim responses or blank lines that exceed the 16 KiB header budget
   raise `RESPONSE_PROTOCOL`.
 
 ## Limits to plan for
