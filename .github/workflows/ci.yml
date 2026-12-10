@@ -86,7 +86,7 @@ jobs:
           python-version: ${{ matrix.version }}
       - name: Install pinned Python development tools
         run: |
-          python -m pip install --disable-pip-version-check --no-deps --requirement packages/py/requirements-dev.txt
+          python -m pip install --disable-pip-version-check --require-hashes --no-deps --requirement packages/py/requirements-dev.txt
           python -m pip check
       - name: Lint Python
         run: python -m ruff check packages/py/src packages/py/tests
