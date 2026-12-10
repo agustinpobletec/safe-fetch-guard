@@ -26,7 +26,7 @@ Until this audit every adapter test that got past address checks replaced `safe_
 | Limits and options | `test_caller_options_reach_the_transport` | Denylist, signal, byte limit, method, redirect limit and deadline take effect |
 | Proxy variables | `test_proxy_variables_are_ignored` | The approved address is dialed and the request line is in origin form |
 
-The detailed bounds (header size, framing, decoding, concatenated gzip members) are tested on the core only and apply to the adapters through the delegation above.
+The core's dedicated tests cover header size, framing, decoding and concatenated gzip members. Adapter tests cover the caller's decoded-body limit and deadline. The remaining detailed bounds are supported by the shared transport and its core tests.
 
 Not carried over by delegation, and tested only as far as `test_requests_adapter.py` and `test_httpx_adapter.py` go: the client response object. `elapsed`, `history` and `raw` carry no real data, `requests` leaves `cookies` empty, `httpx` replaces the server reason and adds `Content-Length`, and `safe_fetch_httpx` rejects URLs over 65,536 characters.
 
@@ -51,7 +51,7 @@ The compiler is TypeScript 7.0.2 ([ADR 0010](../decisions/0010-typescript-7-tool
 | [ADR 0012](../decisions/0012-python-rejects-unverified-idn-labels.md) | Python rejects `xn--` labels that TypeScript accepts. On Node 22 some give `INVALID_URL` in TypeScript and `HOST` in Python |
 | [Python README](../../packages/py/README.md), no ADR yet | Python rejects a `Content-Encoding` padded with a non-breaking space; TLS trust inputs differ (`SSL_CERT_FILE` against `NODE_EXTRA_CA_CERTS`); `None` is not an omitted option |
 
-No probe found Python accepting a URL, redirect or response that TypeScript refuses. Trust configuration from the environment is the one input where Python can accept a server that Node rejects. Shared fixtures use the default policy and an injected transport, so they do not compare wire behaviour.
+Shared fixtures compare decisions and error codes with the default policy and an injected transport. Wire behaviour is checked separately against controlled peers. Different trust configuration can cause either runtime to reject a certificate the other accepts.
 
 ## Weak tests that remain (CI-06, open)
 

@@ -301,3 +301,9 @@ Phase 5 merged into main in commit 0ea6ee13d2b4dbb0c5b3fd3a3049fb17ba95ebe2. [Ma
 - **Not verified.** The new tests on Linux, on other CPython versions and in hosted CI. Every release workflow. macOS.
 - **Open.** CI-06 (weak tests) and CL-09 (traceback on a missing adapter client). Before the repository is public: the local path in history from `4809595`.
 - **Next owner.** Authorize a push of `phase-6-integrate` so that hosted CI covers the new tests. Merge, tags, publication, visibility and Phase 7 remain unauthorized. PR #1 and the other branches were not touched.
+
+### Local follow-up
+
+- The final closure suite detected all 20 injected faults in the recorded mutation run. The results apply to the tested faults and the local test tree.
+- The closure report now separates adapter limit checks from detailed core framing and header-limit tests. It also describes TLS trust differences without assuming an ordering between the two runtimes' trust stores.
+- The changelog keeps its unreleased headings without linking to a version tag that does not exist. CI-06 and CL-09 remain open.
