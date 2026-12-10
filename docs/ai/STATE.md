@@ -4,7 +4,7 @@ Last updated: 2026-12-09
 
 ## Current phase
 
-Phases 1–4 are complete on `main`. Phase 5 documentation has been merged into `main` with owner approval. Phase 6 is authorized and active on `phase-6-python-port`.
+Phases 1–5 are complete on `main`. Phase 6 is integrated and committed locally on `phase-6-integrate`, together with fixes from an adversarial review and preparation for Phases 7 and 8. Nothing has been pushed, merged or published. Hosted CI has not run for this branch.
 
 ## Completed tasks
 
@@ -241,3 +241,15 @@ Phase 5 merged into main in commit 0ea6ee13d2b4dbb0c5b3fd3a3049fb17ba95ebe2. [Ma
 - **Tested adapter versions.** `requests==2.34.2` and `httpx==0.29.0`, with pinned transitive development requirements. Runtime extras allow compatible ranges and are not installed by the core.
 - **Known limits.** Python omits Brotli and rejects Brotli responses because the standard library has no decoder (ADR 0009). Interpreter coverage was executed only on CPython 3.12 locally; 3.10–3.11 and 3.13–3.15 remain pending hosted CI. Node 22/24 evidence for this worktree also remains pending. No host allows a fixture-provided destination.
 - **Next owner.** Review and authorize a commit/branch or merge. Hosted CI, if desired, must run on an authorized push. Publication remains unauthorized.
+
+## Autonomous sprint on `phase-6-integrate` (2026-12-09)
+
+- **Integration.** The uncommitted work (kept at `refs/backup/pre-claude-20261209` and in a stash) was applied onto `origin/phase-6-python-port`, which already contains the Phase 5 merge. The newer side was kept in each conflict. The owner asked for parallel agents for this sprint, above the usual limit of three.
+- **Review.** Four independent lenses with a refutation pass reported 28 confirmed findings in total, some overlapping. The most serious: `safeFetch` could drop caller policy rules, and Python could return truncated or mis-framed responses as successful. Both language lanes fixed them test-first. ADR 0011 records the rules and the divergences left open.
+- **Toolchain.** TypeScript 7.0.2 (ADR 0010); emitted JavaScript and declarations were byte-identical at the time of the upgrade.
+- **Supply chain.** Hashed Python development requirements, CycloneDX SBOMs with artifact digests, a manual `release-python.yml` with OIDC trusted publishing (never run), and a version consistency check.
+- **Phase 7 and 8 preparation.** Unpublished announcement and scoped issue drafts in `docs/community/`; criteria in `PHASE_7_8_ACCEPTANCE.md`. On this date the IANA IPv4 and IPv6 special-purpose registries had no block allowed at the sampled first, middle and last addresses, and the only unicast allocations absent from the allow table were `2001::/23` and `2002::/16`, which are excluded on purpose.
+- **Verification (Windows, CPython 3.12.10, Node 26.14.0).** `python scripts/check-all` passed with 184/184 TypeScript tests (96.86% branches overall, 92.45% for `transport.js`) and parity of 42 fixtures, 7 options and 17 errors. Python: 96 tests, Ruff and strict mypy passed; coverage 99.48% lines and 98.97% branches. Wheel and sdist verification passed. actionlint 1.7.12 with ShellCheck 0.12.0 reported nothing for the six workflows. Hashed requirements installed cleanly on 3.12 and resolved for 3.10–3.15 on Linux and 3.15 on Windows.
+- **Not verified.** Linux and macOS behaviour (including the new non-blocking socket paths), Node 22 and 24, other CPython versions, and any hosted workflow.
+- **Owner decisions.** Authorize push and hosted CI; decide whether Python should accept `xn--` labels; the Phase 7 manual items in `PHASE_7_8_ACCEPTANCE.md`.
+
