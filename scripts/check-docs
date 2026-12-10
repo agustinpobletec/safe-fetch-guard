@@ -154,6 +154,11 @@ def version_errors(package, lock):
             PACKAGE_DIR / "src/version.ts", r"packageVersion = '([^']+)'"),
         "packages/py/pyproject.toml": declared_version(
             ROOT / "packages/py/pyproject.toml", r'^version = "([^"]+)"'),
+        "the Python User-Agent in _transport.py": declared_version(
+            ROOT / "packages/py/src/safe_fetch_guard/_transport.py",
+            r"User-Agent: safe-fetch-guard/([^\\]+)\\r\\n"),
+        "scripts/verify-python-pack": declared_version(
+            ROOT / "scripts/verify-python-pack", r'^VERSION = "([^"]+)"'),
     }
     errors = [f"{name} version {value} differs from package.json {expected}"
               for name, value in found.items() if value != expected]
