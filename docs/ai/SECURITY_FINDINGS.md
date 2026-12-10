@@ -115,20 +115,20 @@ Findings from the Phase 6 reviews. Severity is the one assigned by the verifier 
 
 | ID | Severity | Finding | Fix | Commit | Regression test | Duplicate of | State | Fix reviewed by |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| CL-01 | medium | No test took an adapter to the transport, and dropped options passed | Entry point tests over the real transport | — | `test_caller_options_reach_the_transport` | — | Fixed (local) | CL review |
-| CL-02 | medium | Per-hop policy and DNS revalidation could be removed unnoticed in Python | Redirect tests | — | `test_every_redirect_hop_is_revalidated` | — | Fixed (local) | CL review |
-| CL-03 | low | TLS mismatch for an IP literal was untested | Add the case | — | `test_identity_and_trust_hold_through_every_entry_point` | — | Fixed (local) | CL review |
-| CL-04 | low | Ignoring proxy variables was untested in Python | Add the case | — | `test_proxy_variables_are_ignored` | — | Fixed (local) | CL review |
-| CL-05 | low | Only empty headers options were tested | Non-empty cases | — | `test_non_empty_headers_are_rejected_before_any_lookup` | — | Fixed (local) | CL review |
-| CL-06 | low | A dial after the DNS deadline could not fail a test | Record dials | — | `test_nothing_is_dialed_after_the_deadline_expires_in_dns` | — | Fixed (local) | CL review |
-| CL-07 | low | Refused heads (101, Transfer-Encoding with Content-Length) passed when skipped | Follow each with a valid response | — | `test_refused_heads_are_not_just_skipped` | — | Fixed (local) | CL review |
-| CL-08 | low | Most hop-by-hop headers were not asserted | Assert all | — | `test_hop_by_hop_headers_are_removed` | — | Fixed (local) | CL review |
+| CL-01 | medium | No test took an adapter to the transport, and dropped options passed | Entry point tests over the real transport | af8dc82 | `test_caller_options_reach_the_transport` | — | Fixed (local) | CL review |
+| CL-02 | medium | Per-hop policy and DNS revalidation could be removed unnoticed in Python | Redirect tests | af8dc82 | `test_every_redirect_hop_is_revalidated` | — | Fixed (local) | CL review |
+| CL-03 | low | TLS mismatch for an IP literal was untested | Add the case | af8dc82 | `test_identity_and_trust_hold_through_every_entry_point` | — | Fixed (local) | CL review |
+| CL-04 | low | Ignoring proxy variables was untested in Python | Add the case | af8dc82 | `test_proxy_variables_are_ignored` | — | Fixed (local) | CL review |
+| CL-05 | low | Only empty headers options were tested | Non-empty cases | af8dc82 | `test_non_empty_headers_are_rejected_before_any_lookup` | — | Fixed (local) | CL review |
+| CL-06 | low | A dial after the DNS deadline could not fail a test | Record dials | af8dc82 | `test_nothing_is_dialed_after_the_deadline_expires_in_dns` | — | Fixed (local) | CL review |
+| CL-07 | low | Refused heads (101, Transfer-Encoding with Content-Length) passed when skipped | Follow each with a valid response | af8dc82 | `test_refused_heads_are_not_just_skipped` | — | Fixed (local) | CL review |
+| CL-08 | low | Most hop-by-hop headers were not asserted | Assert all | af8dc82 | `test_hop_by_hop_headers_are_removed` | — | Fixed (local) | CL review |
 | CL-09 | low | A missing adapter client leaves the URL in traceback frames | None yet | — | — | — | Open | — |
-| CL-10 | low | Undocumented differences and statements claiming a single difference | Document them | — | `check-docs` | — | Fixed (local) | CL review |
-| CL-11 | medium | A caller rule or address check could lapse after the first redirect unnoticed | Three-hop cases | — | `test_every_redirect_hop_is_revalidated` | — | Fixed (local) | Not independently reviewed |
-| CL-12 | low | An honoured `HTTPS_PROXY` and a wrong HTTPS dial passed the new tests | Assert dials in the TLS test | — | `test_identity_and_trust_hold_through_every_entry_point` | — | Fixed (local) | Not independently reviewed |
-| CL-13 | low | An exposed `Transfer-Encoding` passed | Chunked case | — | `test_hop_by_hop_headers_are_removed` | — | Fixed (local) | Not independently reviewed |
-| CL-14 | low | A regression could make the new tests connect off loopback | Refuse other connects | — | `test_every_redirect_hop_is_revalidated` | — | Fixed (local) | Not independently reviewed |
+| CL-10 | low | Undocumented differences and statements claiming a single difference | Document them | 59abd4f | `check-docs` | — | Fixed (local) | Not independently reviewed |
+| CL-11 | medium | A caller rule or address check could lapse after the first redirect unnoticed | Three-hop cases | 454b64a | `test_every_redirect_hop_is_revalidated` | — | Fixed (local) | Not independently reviewed |
+| CL-12 | low | An honoured `HTTPS_PROXY` and a wrong HTTPS dial passed the new tests | Assert dials in the TLS test | 454b64a | `test_identity_and_trust_hold_through_every_entry_point` | — | Fixed (local) | Not independently reviewed |
+| CL-13 | low | An exposed `Transfer-Encoding` passed | Chunked case | 454b64a | `test_hop_by_hop_headers_are_removed` | — | Fixed (local) | Not independently reviewed |
+| CL-14 | low | A regression could make the new tests connect off loopback | Refuse other connects | 454b64a | `test_every_redirect_hop_is_revalidated` | — | Fixed (local) | Not independently reviewed |
 
 ## Totals
 
