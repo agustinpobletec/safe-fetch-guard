@@ -16,3 +16,7 @@ Keep the conservative rejection for 0.x. The owner decided this on 2026-12-09. T
 ## Consequences
 
 Python callers cannot fetch names in most non-Latin scripts. The failure is closed: no request is made. Compatibility is tracked in `ROADMAP.md`; changing the behaviour needs a new ADR with IDNA 2008 test vectors and no runtime dependency.
+
+## Update (2026-12-10): the reference outcome depends on the Node line
+
+The URL parser in Node 22 (`ada` 2.x) validates ASCII `xn--` labels, so the reference rejects `https://xn--a.example/` and `https://xn--.example/` with `INVALID_URL`. Node 24 and 26 (`ada` 4) accept the first and reject the second with `HOST`. Python keeps `HOST` for both. Neither line connects to anything Python refuses. `scripts/check-parity` asserts the expected code per `ada` major. The Node 22 outcomes come from reading its source and await a CI run.

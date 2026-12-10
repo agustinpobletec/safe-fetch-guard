@@ -10,6 +10,7 @@ Findings from the Phase 6 reviews. Severity is the one assigned by the verifier 
 | R3 | Third review of `62143bf^..880e8fa` (8 findings) | R4 |
 | R4 | Focused review of the R3 fixes (3 findings) | R5, limited to the head inspection |
 | R5 | Last pass on `e622575` (2 findings) | None: these two fixes have regression tests but no independent review |
+| CI | Run 26 on `d8502de` and its investigation (6 findings) | Next CI run |
 
 ## R1
 
@@ -96,6 +97,17 @@ Findings from the Phase 6 reviews. Severity is the one assigned by the verifier 
 | R5-01 | medium | With --insecure-http-parser the inspection was bypassed (conditional) | Force the strict parser per request | b5aa6c5 | `a lenient parser enabled for the process` | R4-01 | Fixed | Not independently reviewed |
 | R5-02 | low | Thousands of tiny headers within Node's limit were refused | Raw bound of 128 KiB | b5aa6c5 | `many tiny headers within the parser` | — | Fixed | Not independently reviewed |
 
+## CI
+
+| ID | Severity | Finding | Fix | Commit | Regression test | Duplicate of | State | Fix reviewed by |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| CI-01 | medium | Reset tests sent a normal close on Linux | Native `linger` layout, armed state asserted | 5ee401a | `test_reset_is_a_protocol_error` | — | Fixed (Linux run pending) | Pending |
+| CI-02 | low | The pinned `typing_extensions` cannot be imported on CPython 3.15 | Pin 4.16.0 | 586c14e | — | — | Fixed (3.15 run pending) | Pending |
+| CI-03 | low | Reference outcomes differ by `ada` major and parity named no URL | Assert per major and print every mismatch | 8f1f2be | `check-parity` | — | Accepted divergence (Node 22 run pending) | Pending |
+| CI-04 | medium | On Node 22 a hostile signal member broke the request or lost a later abort | Poll the platform state | 2f9a7a8 | `AbortSignal.any reads caller members` | — | Fixed (Node 22 run pending) | Pending |
+| CI-05 | low | A send failure test passed without the injected failure | Valid peer response and call assertion | ef69ac7 | `test_send_failure_is_a_protocol_error` | — | Fixed | Pending |
+| CI-06 | low | Other Python tests and the loopback fixture can hide a missing behaviour | None yet | — | — | — | Open | — |
+
 ## Totals
 
-55 entries, of which 8 are marked as duplicates, leaving 47 distinct problems. R1-10 is not fixed: it is an accepted, fail-closed divergence.
+61 entries, of which 8 are marked as duplicates, leaving 53 distinct problems. R1-10 and CI-03 are accepted, fail-closed divergences, and CI-06 is open.

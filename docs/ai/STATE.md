@@ -253,7 +253,7 @@ Phase 5 merged into main in commit 0ea6ee13d2b4dbb0c5b3fd3a3049fb17ba95ebe2. [Ma
 - **Verification (Windows, CPython 3.12.10, Node 26.14.0).** `python scripts/check-all` passed with 185/185 TypeScript tests (96.88% branches overall, 92.45% for `transport.js`) and parity of 42 fixtures, 7 options and 17 errors. Python: 101 tests, Ruff and strict mypy passed; coverage 99.49% lines and 99.00% branches. Wheel and sdist verification passed. actionlint 1.7.12 with ShellCheck 0.12.0 reported nothing for the six workflows. Hashed requirements installed cleanly on 3.12 and resolved for 3.10–3.15 on Linux and 3.15 on Windows.
 - **Not verified.** Linux and macOS behaviour (including the new non-blocking socket paths), Node 22 and 24, other CPython versions, and any hosted workflow.
 - **Owner decisions.** Authorize push and hosted CI; decide whether Python should accept `xn--` labels; the Phase 7 manual items in `PHASE_7_8_ACCEPTANCE.md`.
-- **Two integration branches.** Another writer integrated the same backup commit in a separate worktree (`[redacted local path]/sfg-phase6`, branch `phase-6-integration`, last commit `ca3fdd1` at 23:11 when read) and also changed the Python transport, URL handling and CI. Neither branch contains the other and they have not been reconciled. The owner chooses which to keep or asks for a reconciliation; do not merge both blindly.
+- **Two integration branches.** Another writer integrated the same backup commit in a separate worktree (outside the repository, branch `phase-6-integration`, last commit `ca3fdd1` at 23:11 when read) and also changed the Python transport, URL handling and CI. Neither branch contains the other and they have not been reconciled. The owner chooses which to keep or asks for a reconciliation; do not merge both blindly.
 - **Cross-check against the other branch.** Reading its commits exposed three gaps here, fixed test-first. A fuller comparison followed; see the closure entry below.
 
 ## Phase 6 closure preparation (2026-12-10)
@@ -272,5 +272,19 @@ Phase 5 merged into main in commit 0ea6ee13d2b4dbb0c5b3fd3a3049fb17ba95ebe2. [Ma
 ## Authorized push (2026-12-10)
 
 - **Done.** The owner authorized pushing `phase-6-integrate` as a new branch. `d8502ded0b06f0700c1619a53d753a8ea41fc21f` was pushed with a plain push, and `git ls-remote` returned the same SHA. `main` was not changed.
-- **CI result: not observed.** `ci.yml` runs on any push, but no run has been read: the repository is private, GitHub CLI is not installed, the browser extension was not connected and WSL is not installed. Hosted CI therefore remains unverified.
-- **Next owner.** Provide access to the Actions results or paste them. Merge, tags and publication remain unauthorized.
+- **CI run 26 on `d8502de`, reported by the owner and not read by this session:** Node 24 and 26 on Ubuntu and Node 26 on Windows passed; Node 22 and all seven Python jobs failed. Run: https://github.com/agustinpobletec/safe-fetch-guard/actions/runs/48465879026
+
+## CI run 26 fixes (2026-12-10)
+
+| Failing jobs | Cause | Fix | Basis for the cause |
+| --- | --- | --- | --- |
+| Python 3.10-3.14, Ubuntu | The tests packed `linger` in the Windows layout; the fixture hid the error, so no reset was sent | Native layout, and each test asserts the reset was armed | Simulated on Windows |
+| Python 3.15, both | `typing_extensions` 4.13.2 reads a name that 3.15 removed | Pin 4.16.0 with PyPI hashes; mypy stays at 1.15.0 | Reproduced by removing the name on 3.12 |
+| Node 22 | `ada` 2.x rejects two ASCII ACE labels that `ada` 4 accepts | The parity check asserts the outcome per `ada` major (ADR 0012) | Node 22 source reading |
+| Not yet reached on Node 22 | `AbortSignal.any` reads the caller's public members | Platform state polled as a backstop | Node 22 source reading and a simulated test |
+
+- **Never run on `d8502de`:** parity on Linux Python 3.10-3.14 and the 3.12 coverage and distribution steps; type check onwards on 3.15; TypeScript tests, package check and docs on Node 22.
+- **Local checks after the fixes (Windows, Node 26, CPython 3.12):** TypeScript 191 tests; Python 119 tests, Ruff, strict mypy; hashed install in a new virtual environment; CPython 3.15 dependency resolution for Linux and Windows (resolution only).
+- **Privacy:** the local path was removed from the current tree. It remains in pushed history from commit `4809595`; review before making the repository public.
+- **Open, not CI-blocking:** `test_send`, `test_unexpected_failures_are_wrapped` and the TLS fail-closed tests can pass without exercising their claim, and the shared loopback fixture hides server errors. CPython 3.10 reached end of life on 2026-10-01; its job stays non-blocking until the owner decides.
+- **Next owner.** Read the next CI run. Merge, tags and publication remain unauthorized.
