@@ -1,7 +1,7 @@
 import {lookup} from 'node:dns/promises'
 import {SafeFetchError} from './errors.js'
 import {resolveRedirect, validateUrl} from './policy.js'
-import {snapshotOptions} from './options.js'
+import {isAborted, snapshotOptions} from './options.js'
 import type {SafeFetchOptions} from './options.js'
 import {resolvePeers} from './resolver.js'
 import type {AddressResolver} from './resolver.js'
@@ -29,8 +29,12 @@ export async function runFetch(input: string, options: SafeFetchOptions, deps: D
     controller.signal.throwIfAborted()
   }
   const timer = setTimeout(expire, Math.max(0,config.timeoutMs - (performance.now()-start)))
-  config.signal?.addEventListener('abort', cancel, {once:true})
-  if (config.signal?.aborted) cancel()
+  // Platform methods only: the caller's signal may carry replaced members.
+  const caller = config.signal
+  if (caller) {
+    EventTarget.prototype.addEventListener.call(caller,'abort',cancel,{once:true})
+    if (isAborted(caller)) cancel()
+  }
   const cancelled = new Promise<never>((_,reject) => {
     controller.signal.addEventListener('abort',() => reject(controller.signal.reason),{once:true})
   })
@@ -70,7 +74,7 @@ export async function runFetch(input: string, options: SafeFetchOptions, deps: D
     throw error instanceof SafeFetchError ? error : new SafeFetchError('CONNECTION')
   } finally {
     clearTimeout(timer)
-    config.signal?.removeEventListener('abort',cancel)
+    if (caller) EventTarget.prototype.removeEventListener.call(caller,'abort',cancel)
   }
 }
 

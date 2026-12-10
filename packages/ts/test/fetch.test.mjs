@@ -203,6 +203,27 @@ test('safeFetch keeps non-enumerable CIDR rules for literals and DNS answers', a
   }
 })
 
+test('an object that only looks like a signal is an invalid policy', async () => {
+  const trapped = new Proxy(new AbortController().signal, {get() { throw new Error('SECRET') }})
+  for (const signal of [Object.create(AbortSignal.prototype), trapped]) {
+    const h = harness()
+    await assert.rejects(h.fetch({signal}), {code: 'INVALID_POLICY'})
+    assert.deepEqual([h.names, h.peers], [[], []])
+  }
+})
+
+test('overridden signal members cannot leak errors or break cancellation', async () => {
+  const broken = () => { throw new Error('SECRET') }
+  for (const name of ['addEventListener', 'removeEventListener', 'aborted']) {
+    const controller = new AbortController()
+    Object.defineProperty(controller.signal, name, name === 'aborted' ? {get: broken} : {value: broken})
+    assert.equal((await harness().fetch({signal: controller.signal})).status, 200)
+    const pending = harness(undefined, () => new Promise(() => {})).fetch({signal: controller.signal})
+    controller.abort()
+    await assert.rejects(pending, {code: 'ABORTED'})
+  }
+})
+
 test('total deadline aborts an active request', async () => {
   let requestSignal
   await assert.rejects(runFetch('https://fixture.example/',{timeoutMs:10},{
