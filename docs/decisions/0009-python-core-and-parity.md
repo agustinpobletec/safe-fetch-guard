@@ -28,7 +28,7 @@ Check the raw authority before `urllib.parse`, which can discard controls. Norma
 
 Resolve each DNS name once per hop in bounded workers. A native resolver may finish after expiry, but workers only return answers and cannot dial. Use one monotonic deadline through every read. Dial an approved numeric sockaddr with a family-specific socket. Retry only TCP failures before sending. Wrap with a verifying client SSL context and the original hostname; supply a canonical literal for IP SAN verification without DNS-name SNI. Rebuild fixed headers at each hop. Reject downgrade before resolution. Ignore proxy environment variables.
 
-Enforce aggregate response header and decoded output limits. Stream gzip and zlib-wrapped deflate with bounded output, validate stream endings and account for every concatenated gzip member. Remove `Content-Length` per ADR 0005. Python omits `br` from `Accept-Encoding` and rejects Brotli responses because zlib does not implement Brotli. This is the only approved wire-level divergence from the TypeScript transport; fixture decisions and error codes remain identical.
+Enforce aggregate response header and decoded output limits. Stream gzip and zlib-wrapped deflate with bounded output, validate stream endings and account for every concatenated gzip member. Remove `Content-Length` per ADR 0005. Python omits `br` from `Accept-Encoding` and rejects Brotli responses because zlib does not implement Brotli. Fixture decisions and error codes remain identical. ADRs 0011 and 0012 record further differences.
 
 ### Optional adapters
 

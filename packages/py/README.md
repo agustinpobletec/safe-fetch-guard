@@ -30,9 +30,9 @@ The reference contract is [ADR 0009](https://github.com/agustinpobletec/safe-fet
 The port is synchronous and buffers the response. The Python transport supports
 identity, gzip and zlib-wrapped deflate, omits `br` from `Accept-Encoding` and
 rejects Brotli responses because the standard library has no Brotli decoder.
-This is the only approved wire-level difference from the TypeScript transport,
-and the shared fixtures produce the same decisions and error codes. Inputs
-outside the fixtures can differ; see [known differences](#known-differences).
+Shared fixtures produce the same decisions and error codes; they use the default
+policy and an injected transport, so they do not compare wire behaviour.
+Outside them the packages differ; see [known differences](#known-differences).
 
 ## Optional requests and httpx adapters
 
@@ -93,8 +93,11 @@ Built-in address denials always apply.
 
 ## Errors
 
-Every failure raises `SafeFetchError` with a stable `code` and a fixed message.
-The error carries no cause, context or input.
+Request, URL and option failures raise `SafeFetchError` with a stable `code` and
+a fixed message, with no cause, context or input. A call with missing or extra
+positional arguments raises `TypeError`. Calling an adapter without its client
+library installed raises `ModuleNotFoundError`, whose traceback can still hold
+the URL.
 
 | Code | Meaning |
 | --- | --- |
@@ -108,15 +111,30 @@ The error carries no cause, context or input.
 
 ## Known differences
 
-The TypeScript package is the reference. Python is stricter in these cases:
+The TypeScript package is the reference. These differences are known; the list
+may not be complete. In the first two, Python is stricter:
 
-- Internationalized (`xn--`) labels are accepted only when they decode to Latin-1
-  letters, digits and hyphens. Other valid labels raise `HOST`
+- Internationalized (`xn--`) labels are accepted only when they decode to digits,
+  hyphens, `a` to `z` and the accented letters U+00E0 to U+00FF (except U+00F7).
+  Other labels, including `ß`, raise `HOST`
   ([ADR 0012](https://github.com/agustinpobletec/safe-fetch-guard/blob/main/docs/decisions/0012-python-rejects-unverified-idn-labels.md)).
 - Bytes that have already arrived after a complete response, a bare line feed
   before the status line, an empty chunk extension name, and response
   heads whose raw size, interim responses and blank lines included, exceeds
   16 KiB raise `RESPONSE_PROTOCOL`.
+
+Other differences:
+
+- Brotli raises `RESPONSE_ENCODING`, also on `HEAD`, 204, 304 and empty 205
+  responses, which TypeScript returns. So does a `Content-Encoding` value padded
+  with a non-breaking space.
+- Certificate trust comes from Python's default TLS context, which honours
+  `SSL_CERT_FILE`, `SSL_CERT_DIR` and `SSLKEYLOGFILE`. Node uses its own settings,
+  such as `NODE_EXTRA_CA_CERTS`.
+- Omit an option to use its default; passing `None` raises `INVALID_POLICY`.
+- On Node 22, some ASCII `xn--` labels give `INVALID_URL` where Python gives `HOST`.
+- A reset right after a complete response, or a body both badly coded and
+  mis-framed near the byte limit, can give a code that depends on packet timing.
 
 ## Limits to plan for
 

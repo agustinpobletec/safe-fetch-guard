@@ -19,7 +19,7 @@ Working checklist for the phases after the Python port. It expands the exit crit
 | Registry installation works | Clean install and import from npm and PyPI | Agent, after publication |
 | Announcement and issues are approved | Drafts in `docs/community/` re-checked against the release commit | Owner |
 
-Both release workflows produce a CycloneDX SBOM that records the SHA-256 of the published files. Development tools are installed with `--require-hashes`. Remaining gap: pip's isolated build of a source-only dependency fetches its build requirements without hash checking.
+Both release workflows are written to produce a CycloneDX SBOM that records the SHA-256 of the published files; neither has run yet. Development tools are installed with `--require-hashes`. Remaining gap: pip's isolated build of a source-only dependency fetches its build requirements without hash checking.
 
 ## Phase 8: maintenance
 

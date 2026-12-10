@@ -22,7 +22,7 @@ Resolution mode only affects how the compiler looks up imports. The sources impo
 
 ## Security and compatibility consequences
 
-- Compared with the 5.9.3 build, every emitted `.js` and `.d.ts` file is byte-identical and the packed file list is the same. Eleven `.js.map` files differ only in `mappings`.
+- A local comparison at upgrade time, whose output is not kept in the repository and which CI does not repeat, found that, compared with the 5.9.3 build, every emitted `.js` and `.d.ts` file is byte-identical and the packed file list is the same. Eleven `.js.map` files differ only in `mappings`.
 - Runtime dependencies stay at zero.
 - TypeScript 7 is a native compiler delivered through optional per-platform packages. The lockfile now pins 20 `@typescript/typescript-*` entries with integrity hashes, and npm installs the one matching the host. This widens the development supply chain. Installing with `--omit=optional` leaves no compiler.
 - `Bundler` resolution is more permissive than Node's CommonJS resolver, so a future third-party or extensionless import could type-check but fail under `require`. The packed-archive consumer check (`verify:pack`) loads the CommonJS build and type-checks it with `NodeNext`.

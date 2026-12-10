@@ -6,7 +6,7 @@ This checklist is for the repository owner. The workflows in this repository do 
 
 1. Open the repository on GitHub and click **Settings** → **Rules** → **Rulesets** → **New ruleset** → **New branch ruleset**.
 2. Name the ruleset, target the default branch `main`, and set enforcement to **Active**.
-3. Require a pull request before merging, block force pushes and branch deletion, and require the four CI checks: Node 22, 24, and 26 on Ubuntu, plus Node 26 on Windows.
+3. Require a pull request before merging, block force pushes and branch deletion, and require the CI checks: Node 22, 24, and 26 on Ubuntu, Node 26 on Windows, Python 3.11 to 3.15 on Ubuntu, and Python 3.15 on Windows. Python 3.10 is non-blocking; leave it optional.
 4. Require a code-owner review only when an eligible reviewer other than the author is available. The current `CODEOWNERS` owner is `@agustinpobletec`; a one-person repository cannot provide independent review.
 
 Rulesets are available for public repositories on GitHub Free. Private-repository rulesets require GitHub Pro, Team, or Enterprise Cloud. Check [GitHub's current ruleset availability](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets) before relying on enforcement.
@@ -24,7 +24,7 @@ The YAML files also set workflow/job permissions explicitly. GitHub recommends l
 
 1. Open **Settings** → **Code security and analysis**.
 2. Enable the dependency graph, Dependabot alerts, and Dependabot security updates if the controls are available.
-3. The committed `dependabot.yml` requests weekly npm updates for `packages/ts` and GitHub Actions updates. It does not configure pip because there is no Python package manifest yet.
+3. The committed `dependabot.yml` requests weekly npm updates for `packages/ts`, pip updates for `packages/py` and GitHub Actions updates.
 
 GitHub lists Dependabot alerts and security updates among features available across plans; actual repository settings and supported manifests still determine whether alerts appear. See [Dependabot alerts](https://docs.github.com/en/code-security/concepts/supply-chain-security/dependabot-alerts) and [security updates](https://docs.github.com/en/code-security/concepts/supply-chain-security/dependabot-security-updates).
 

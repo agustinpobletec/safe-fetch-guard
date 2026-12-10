@@ -4,7 +4,7 @@
 
 Only the most recently published package version is supported for security fixes. Older published versions are not supported. The project is currently pre-1.0; if no package version is published, there is no supported released version yet.
 
-The current TypeScript package declares Node.js `^22 || ^24 || ^26` in `packages/ts/package.json`. This runtime range may change between releases.
+The current TypeScript package declares Node.js `^22 || ^24 || ^26` in `packages/ts/package.json`. The Python package declares CPython >=3.11 in `packages/py/pyproject.toml`. These runtime ranges may change between releases.
 
 ## Reporting a vulnerability
 

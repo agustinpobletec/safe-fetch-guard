@@ -9,11 +9,11 @@ All notable changes to this project will be documented here. This changelog foll
 - User, integration, and contributor documentation for the TypeScript package.
 - Unpublished Python 3.11+ standard-library port with shared-fixture parity and optional `requests` and `httpx` adapters.
 - CycloneDX SBOM generation and a manual PyPI trusted-publishing workflow, not yet run.
-- Parity check on every Python CI interpreter and CodeQL analysis for Python, neither yet run.
+- Parity check on every Python CI interpreter, and CodeQL analysis for Python, which has not run because it is enabled only for public repositories.
 
 ### Changed
 
-- Development toolchain moves to TypeScript 7. Emitted JavaScript and declarations are unchanged by the upgrade.
+- Development toolchain moves to TypeScript 7. A local comparison at upgrade time found emitted JavaScript and declarations unchanged.
 
 ### Fixed
 
