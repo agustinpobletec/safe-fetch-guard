@@ -170,14 +170,14 @@ function absolute(raw: string) {
   return {url, host, ip, scheme: scheme as Scheme};
 }
 
-export function validateUrl(input: string, options: UrlPolicy = {}): ValidatedUrl {
-  const policy = snapshotPolicy(options);
-  const config = compile(policy);
+export function validateUrl(input: string, policy: UrlPolicy = {}): ValidatedUrl {
+  const checked = snapshotPolicy(policy);
+  const config = compile(checked);
   const {url, host, ip, scheme} = absolute(input);
-  if (policy.allowedSchemes && !policy.allowedSchemes.includes(scheme)) throw new SafeFetchError("SCHEME");
+  if (checked.allowedSchemes && !checked.allowedSchemes.includes(scheme)) throw new SafeFetchError("SCHEME");
   const defaultPort = scheme === "https" ? 443 : 80;
   const port = url.port ? Number(url.port) : defaultPort;
-  if (!(policy.allowedPorts?.[scheme] ?? [defaultPort]).includes(port)) throw new SafeFetchError("PORT");
+  if (!(checked.allowedPorts?.[scheme] ?? [defaultPort]).includes(port)) throw new SafeFetchError("PORT");
   const hostKey = ip ? ip.bits + "/" + ip.value.toString(16) : host;
   if (config.deny.hosts?.includes(hostKey) || (config.allow.hosts && !config.allow.hosts.includes(hostKey))) {
     throw new SafeFetchError("HOST");

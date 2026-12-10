@@ -141,7 +141,9 @@ async function readResponseBody(
   maximum: number,
   signal: AbortSignal,
 ): Promise<ArrayBuffer | null> {
-  if (method === 'HEAD' || BODYLESS_STATUSES.has(message.statusCode ?? 0)) {
+  // A 205 may still carry bytes, so they are validated like any body and then discarded.
+  const discard = message.statusCode === 205;
+  if (method === 'HEAD' || (!discard && BODYLESS_STATUSES.has(message.statusCode ?? 0))) {
     for await (const _chunk of message) {
       if (signal.aborted) throw abortError(signal);
     }
@@ -186,10 +188,13 @@ async function readResponseBody(
     if (!await framingEnds(message, maximum, signal)) throw new SafeFetchError('RESPONSE_ENCODING');
   }
   if (!message.complete) throw new SafeFetchError('RESPONSE_PROTOCOL');
+  // No bytes at all is a normal 205, whatever coding it declares.
+  if (discard && decoder && encodedLength === 0) return null;
   // Inflate and Brotli ignore what follows their stream, so compare arrival with consumption.
   if (corrupt || (decoder && decoder.bytesWritten !== encodedLength)) {
     throw new SafeFetchError('RESPONSE_ENCODING');
   }
+  if (discard) return null;
   const buffer = new ArrayBuffer(length);
   const bytes = new Uint8Array(buffer);
   let offset = 0;

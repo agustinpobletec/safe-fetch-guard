@@ -624,6 +624,20 @@ test("transfer codings other than a single chunked are protocol errors", async (
     async pending => assert.equal(await (await pending).response.text(), "hi"));
 });
 
+test("a 205 body is checked for its coding and then discarded", async () => {
+  const reset = (fields, body) => [
+    ["HTTP/1.1 205 Reset", ...fields, `Content-Length: ${body.length}`, "", ""].join("\r\n"), body,
+  ];
+  const gzip = ["Content-Encoding: gzip"];
+  const good = gzipSync(Buffer.from("hi"));
+  for (const body of [Buffer.alloc(20, 7), Buffer.concat([good, Buffer.from("extra")])]) {
+    await wire(reset(gzip, body), rejectsWith("RESPONSE_ENCODING"));
+  }
+  for (const [fields, body] of [[gzip, good], [gzip, Buffer.alloc(0)], [[], Buffer.alloc(0)], [[], Buffer.from("x")]]) {
+    await wire(reset(fields, body), async pending => assert.equal((await pending).response.body, null));
+  }
+});
+
 test("concatenated gzip members stay supported", async () => {
   const member = gzipSync(Buffer.from("hi"));
   for (const body of [[Buffer.concat([member, member])], [member, member]]) {
