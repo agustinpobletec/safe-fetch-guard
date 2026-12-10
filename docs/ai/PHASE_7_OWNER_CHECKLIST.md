@@ -1,6 +1,6 @@
 # Phase 7 owner checklist
 
-Owner actions only, in order. Written on 2026-12-10; the linked official pages were read that day. Repository facts refer to `origin/main` at `4327070` and local `phase-6-integrate` at `53d7a94`. This document authorizes nothing. Nothing in it has been tried against GitHub, npm or PyPI.
+Owner actions only, in order. Written on 2026-12-10; the linked official pages were read that day. Repository facts refer to `origin/main` at `4327070` and local `phase-6-integrate` as of this commit. This document authorizes nothing. Nothing in it has been tried against GitHub, npm or PyPI.
 
 The order matters: environments must be protected before any publish variable is set. The acceptance criteria are in [PHASE_7_8_ACCEPTANCE.md](PHASE_7_8_ACCEPTANCE.md); background is in [RELEASING.md](../RELEASING.md) and [MAINTAINER_SETUP.md](../MAINTAINER_SETUP.md).
 
@@ -21,6 +21,7 @@ Making the repository public exposes its pushed history and branches. GitHub als
   - Review: `git log origin/main --format='%ae %ce'`.
 - [ ] A local Windows user path is in the history: added in `4809595` and removed from the current tree in `46e105d`.
 - [ ] A TLS private key for loopback tests is committed on purpose: `packages/ts/test/certs/loopback.key.pem`. It is [test-only material](../../packages/ts/test/certs/README.md), not a credential, and secret scanners may flag it.
+- [ ] Scan scope, 2026-12-10: all remote branches and the head of pull request 1. The local path appears only in `4809595` and `46e105d`, the only private key found is the test key, no token pattern matched, and commit messages carry neither an address nor the path. This was a pattern search, not a full secret scan.
 - [ ] Past workflow logs and artifacts are acceptable to publish, or you removed them.
 - [ ] Decide whether to rewrite history or accept it. This is your decision; no agent rewrites history.
   - Rewriting [changes commit hashes and needs coordination](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository), and old commits can remain reachable in clones and cached views. The commit hashes and CI evidence cited in `docs/` would no longer match.
