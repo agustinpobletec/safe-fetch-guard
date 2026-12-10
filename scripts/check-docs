@@ -168,11 +168,26 @@ def version_errors(package, lock):
     return errors
 
 
-def publish_path_errors(workflow):
-    """npm reads a bare "dir/file.tgz" as a GitHub repository, so require the "./"."""
+def publish_path_errors(workflows):
+    """npm reads a bare "dir/file.tgz" as a GitHub repository, so pin the publish lines."""
+    block = [
+        "archives=(./release-assets/*.tgz)",
+        'test "${#archives[@]}" -eq 1',
+        'npm publish "${archives[0]}" --access public --ignore-scripts',
+    ]
     errors = []
-    if "archives=(./release-assets/*.tgz)" not in workflow:
-        errors.append('release.yml must publish the tarball through a "./" path')
+    for name, text in workflows.items():
+        code = [line.strip() for line in text.splitlines()
+                if line.strip() and not line.strip().startswith("#")]
+        publishes = [line for line in code if "npm publish" in line]
+        if name != "release.yml":
+            if publishes:
+                errors.append(f"{name} must not publish to npm")
+        elif publishes != [block[-1]] or not any(
+                code[start:start + len(block)] == block for start in range(len(code))):
+            errors.append(f'{name} must publish the one tarball through a "./" path')
+    if "release.yml" not in workflows:
+        errors.append("release.yml is missing")
     return errors
 
 
@@ -187,8 +202,9 @@ def main():
         errors.append("the published TypeScript package has a runtime dependency")
 
     errors.extend(version_errors(package, lock))
-    errors.extend(publish_path_errors(
-        (ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")))
+    errors.extend(publish_path_errors({
+        path.name: path.read_text(encoding="utf-8")
+        for path in sorted((ROOT / ".github/workflows").glob("*.yml"))}))
 
     options_source = (PACKAGE_DIR / "src/options.ts").read_text(encoding="utf-8")
     defaults = {
