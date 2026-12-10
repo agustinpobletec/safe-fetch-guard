@@ -132,7 +132,7 @@ class Framing(unittest.TestCase):
         self.body(b"HTTP/1.1 205 R\r\nContent-Length: 2\r\n\r\nab", None, 205)
         self.body(b"HTTP/1.1 205 R\r\n\r\nab", None, 205)
         self.body(SIZED + b"\r\n", None, method="HEAD")
-        self.rejects("CONNECTION", b"HTTP/1.1 205 R\r\nContent-Length: 5\r\n\r\nab")
+        self.rejects("RESPONSE_PROTOCOL", b"HTTP/1.1 205 R\r\nContent-Length: 5\r\n\r\nab")
 
     def test_empty_query_is_not_sent(self) -> None:
         for path, sent in (("/p?", b"/p"), ("/p?#f", b"/p"), ("/p?a=1", b"/p?a=1")):
@@ -150,9 +150,19 @@ class Framing(unittest.TestCase):
             (b"deflate", zlib.compress(b"hello") + b"extra"),
         ):
             head = OK + b"Content-Encoding: %s\r\nContent-Length: %d\r\n\r\n" % (coding, len(payload))
-            self.rejects("RESPONSE_PROTOCOL", head + payload)
+            self.rejects("RESPONSE_ENCODING", head + payload)
         self.rejects("RESPONSE_ENCODING",
                      OK + b"Content-Encoding: br\r\nContent-Length: 1\r\n\r\nx")
+    def test_framing_errors_outrank_a_corrupt_coding(self) -> None:
+        sized = OK + b"Content-Encoding: gzip\r\nContent-Length: 40000\r\n\r\n"
+        chunked = OK + b"Content-Encoding: gzip\r\nTransfer-Encoding: chunked\r\n\r\n"
+        self.rejects("RESPONSE_PROTOCOL", sized + b"not gzip",
+                     sized + b"x" * 30000,
+                     chunked + b"8\r\nnot gzip\r\n",
+                     chunked + b"8\r\nnot gzip\r\n0x\r\n\r\n",
+                     max_bytes=65536)
+        # Draining a corrupt body stays bounded by the response limit.
+        self.rejects("RESPONSE_ENCODING", sized + b"x" * 40000, max_bytes=1024)
 
 
 if __name__ == "__main__":

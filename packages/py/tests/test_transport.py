@@ -35,7 +35,7 @@ class Decoding(unittest.TestCase):
         self.assertEqual(caught.exception.code, "RESPONSE_LIMIT")
         with self.assertRaises(SafeFetchError) as caught:
             decode(iter([wire[:-1]]), "gzip", 3)
-        self.assertEqual(caught.exception.code, "RESPONSE_PROTOCOL")
+        self.assertEqual(caught.exception.code, "RESPONSE_ENCODING")
 
     def test_identity_bounds(self) -> None:
         self.assertEqual(decode(iter([b"ab"]), "identity", 2), b"ab")
@@ -45,15 +45,15 @@ class Decoding(unittest.TestCase):
 
     def test_deflate_and_errors(self) -> None:
         self.assertEqual(decode(iter([zlib.compress(b"ok")]), "deflate", 2), b"ok")
-        for coding, chunks, code in (
-            ("br", [b"x"], "RESPONSE_ENCODING"),
-            ("unknown", [b"x"], "RESPONSE_ENCODING"),
-            ("deflate", [zlib.compress(b"a") + b"extra"], "RESPONSE_PROTOCOL"),
-            ("gzip", [b"not gzip"], "RESPONSE_PROTOCOL"),
+        for coding, chunks in (
+            ("br", [b"x"]),
+            ("unknown", [b"x"]),
+            ("deflate", [zlib.compress(b"a") + b"extra"]),
+            ("gzip", [b"not gzip"]),
         ):
             with self.subTest(coding=coding), self.assertRaises(SafeFetchError) as caught:
                 decode(iter(chunks), coding, 10)
-            self.assertEqual(caught.exception.code, code)
+            self.assertEqual(caught.exception.code, "RESPONSE_ENCODING")
 
 
 class Transport(unittest.TestCase):
@@ -149,11 +149,13 @@ class Transport(unittest.TestCase):
                 self.assertRaises(SafeFetchError) as caught:
             fetch(port)
         self.assertEqual(caught.exception.code, "RESPONSE_PROTOCOL")
-        wire = (b"HTTP/1.1 200 OK\r\nContent-Encoding: gzip\r\nContent-Length: 5\r\n\r\n"
-                + gzip.compress(b"ok")[:-2])
-        with loopback([wire]) as port, self.assertRaises(SafeFetchError) as caught:
-            fetch(port)
-        self.assertEqual(caught.exception.code, "RESPONSE_PROTOCOL")
+        payload = gzip.compress(b"ok")[:-2]
+        for length, code in ((len(payload), "RESPONSE_ENCODING"), (5, "RESPONSE_PROTOCOL")):
+            head = b"HTTP/1.1 200 OK\r\nContent-Encoding: gzip\r\nContent-Length: %d\r\n\r\n" % length
+            with self.subTest(length=length), loopback([head + payload]) as port, \
+                    self.assertRaises(SafeFetchError) as caught:
+                fetch(port)
+            self.assertEqual(caught.exception.code, code)
 
     def test_byte_limits(self) -> None:
         wire = b"HTTP/1.1 200 OK\r\nContent-Length: 3\r\n\r\nabc"

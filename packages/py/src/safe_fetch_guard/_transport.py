@@ -52,19 +52,26 @@ def decode(chunks: Iterator[bytes], coding: str, limit: int) -> bytes:
             while chunk:
                 if decoder.eof:
                     if coding != "gzip":
-                        raise SafeFetchError("RESPONSE_PROTOCOL")
+                        raise zlib.error("surplus data")
                     decoder = zlib.decompressobj(31)
                 output.extend(decoder.decompress(chunk, limit - len(output) + 1))
                 if len(output) > limit:
                     raise SafeFetchError("RESPONSE_LIMIT")
                 chunk = decoder.unused_data if decoder.eof else decoder.unconsumed_tail
         if coding != "identity" and not decoder.eof:
-            raise SafeFetchError("RESPONSE_PROTOCOL")
+            raise zlib.error("incomplete stream")
     except zlib.error:
         pass
     else:
         return bytes(output)
-    raise SafeFetchError("RESPONSE_PROTOCOL")
+    # A framing error outranks a corrupt coding, so finish reading the message,
+    # up to the response limit.
+    drained = 0
+    for chunk in chunks:
+        drained += len(chunk)
+        if drained > limit:
+            break
+    raise SafeFetchError("RESPONSE_ENCODING")
 
 
 # Byte limit for the response head (interim heads included), for each chunk-size
@@ -215,13 +222,12 @@ def _chunked(stream: _Stream) -> Iterator[bytes]:
     _fields(stream, _LIMIT, "RESPONSE_PROTOCOL")
 
 
-def _framed(stream: _Stream, length: int | None, chunked: bool,
-            eof: ErrorCode) -> Iterator[bytes]:
+def _framed(stream: _Stream, length: int | None, chunked: bool) -> Iterator[bytes]:
     """Yield the whole message body, rejecting truncation and surplus bytes."""
     if chunked:
         yield from _chunked(stream)
     elif length is not None:
-        yield from stream.exactly(length, eof)
+        yield from stream.exactly(length, "RESPONSE_PROTOCOL")
     else:
         yield from stream.until_close()
     if stream.buffer:
@@ -268,10 +274,10 @@ def _receive(stream: _Stream, config: RequestConfiguration) -> Response | str:
     if config.method != "HEAD" and head.status not in (204, 304):
         if head.status == 205:
             # No body is exposed, but a framed one must still arrive complete.
-            for _ in _framed(stream, length, chunked, "CONNECTION"):
+            for _ in _framed(stream, length, chunked):
                 pass
         else:
-            chunks = _framed(stream, length, chunked, "RESPONSE_PROTOCOL")
+            chunks = _framed(stream, length, chunked)
             body = decode(chunks, coding, config.max_response_bytes)
     return Response(head.status, head.reason, headers, body)
 
