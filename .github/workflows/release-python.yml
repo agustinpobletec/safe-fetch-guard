@@ -81,6 +81,10 @@ jobs:
       - name: Build, verify and hash the wheel and sdist
         run: |
           set -euo pipefail
+          # Date archive members from the commit, not the checkout, so that rebuilding
+          # this commit with the same tools yields the same bytes.
+          SOURCE_DATE_EPOCH="$(git log -1 --format=%ct "$GITHUB_SHA")"
+          export SOURCE_DATE_EPOCH
           python scripts/verify-python-pack --outdir "$RUNNER_TEMP/release/dist"
           version="${GITHUB_REF_NAME#py-v}"
           python scripts/generate-python-sbom "$RUNNER_TEMP/release/dist" "$RUNNER_TEMP/release/safe_fetch_guard-$version.cdx.json"
