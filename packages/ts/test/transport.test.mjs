@@ -325,7 +325,7 @@ test("a connection reset after receiving request bytes is not eligible for fallb
   const port = await start(server);
   try {
     const pending = requestPeer(new URL(`http://fixture.example:${port}/`),peer,"GET",128,signal());
-    await assert.rejects(pending,error => error.code === "CONNECTION" && !(error instanceof DialFailure));
+    await assert.rejects(pending,error => error.code === "RESPONSE_PROTOCOL" && !(error instanceof DialFailure));
     await received;
   } finally { await stop(server); }
 });
@@ -505,6 +505,124 @@ for (const [coding, encode] of Object.entries(codings)) {
     async pending => assert.equal(await (await pending).response.text(), "hi"));
   });
 }
+
+for (const [coding, encode] of Object.entries(codings)) {
+  const body = encode(Buffer.from("hi"));
+  const corrupt = Buffer.alloc(20, 7);
+  const bad = {corrupt, surplus: Buffer.concat([body, Buffer.from("extra")])};
+  test(`${coding}: broken framing outranks a bad coding`, async () => {
+    for (const bytes of Object.values(bad)) {
+      const chunk = [`${bytes.length.toString(16)}\r\n`, bytes, "\r\n"];
+      const chunked = head(`Content-Encoding: ${coding}`, "Transfer-Encoding: chunked");
+      for (const parts of [
+        [head(`Content-Encoding: ${coding}`, `Content-Length: ${bytes.length + 5}`), bytes],
+        [chunked, ...chunk],
+        [chunked, ...chunk, "zz\r\n"],
+      ]) await wire(parts, rejectsWith("RESPONSE_PROTOCOL"));
+      await wire([chunked, ...chunk, "0\r\n\r\n"], rejectsWith("RESPONSE_ENCODING"));
+    }
+  });
+}
+
+test("a bad coding is reported once the extra encoded bytes pass the limit", async () => {
+  for (const [coding, encode] of Object.entries(codings)) {
+    const first = coding === "gzip"
+      ? Buffer.concat([encode(Buffer.from("hi")), Buffer.alloc(4)])
+      : encode(Buffer.from("hi"));
+    for (const together of [true, false, "corrupt"]) {
+      let timer;
+      const server = net.createServer(socket => {
+        socket.on("error", () => {});
+        socket.on("close", () => clearInterval(timer));
+        socket.once("data", () => {
+          const headers = head(`Content-Encoding: ${coding}`);
+          const sent = together === "corrupt" ? Buffer.alloc(20, 7) : first;
+          socket.write(together === true ? Buffer.concat([Buffer.from(headers), sent]) : headers);
+          if (together !== true) socket.write(sent);
+          timer = setInterval(() => socket.write(Buffer.alloc(64)), 5);
+        });
+      });
+      const port = await start(server);
+      try {
+        await assert.rejects(
+          requestPeer(new URL(`http://fixture.example:${port}/`), peer, "GET", 1000, AbortSignal.timeout(3000)),
+          {code: "RESPONSE_ENCODING"},
+        );
+      } finally { await new Promise(resolve => server.close(resolve)); }
+    }
+  }
+});
+
+test("the deadline still applies while the framing of a bad body is read", async () => {
+  const server = net.createServer(socket => {
+    socket.on("error", () => {});
+    socket.once("data", () => socket.write(
+      head("Content-Encoding: gzip", "Content-Length: 50") + "not gzip at all, and then silence",
+    ));
+  });
+  const port = await start(server);
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(new SafeFetchError("TIMEOUT")), 200);
+  try {
+    await assert.rejects(
+      requestPeer(new URL(`http://fixture.example:${port}/`), peer, "GET", 1000, controller.signal),
+      {code: "TIMEOUT"},
+    );
+  } finally {
+    clearTimeout(timer);
+    await new Promise(resolve => server.close(resolve));
+  }
+});
+
+for (const [label, bytes] of [
+  ["no response bytes", ""],
+  ["a partial status line", "HTTP/1.1 2"],
+  ["a status line only", "HTTP/1.1 200 OK\r\n"],
+  ["partial headers", "HTTP/1.1 200 OK\r\nX-A: b\r\n"],
+  ["a partial Location", "HTTP/1.1 302 Found\r\nLocation: /pa"],
+  ["only an interim response", "HTTP/1.1 100 Continue\r\n\r\n"],
+  ["a cut 205", "HTTP/1.1 205 Reset\r\nContent-Length: 5\r\n\r\nab"],
+  ["a cut gzip 205", "HTTP/1.1 205 Reset\r\nContent-Encoding: gzip\r\nContent-Length: 5\r\n\r\nab"],
+]) {
+  test(`closing after ${label} is a protocol error`, async () => {
+    await wire([bytes], rejectsWith("RESPONSE_PROTOCOL"));
+  });
+}
+
+test("a reset inside a body is a protocol error", async () => {
+  for (const coding of ["identity", "gzip"]) {
+    const server = net.createServer(socket => {
+      socket.once("data", () => socket.write(
+        head(`Content-Encoding: ${coding}`, "Content-Length: 50") + "\u001f\u008b",
+        () => setTimeout(() => socket.resetAndDestroy(), 30),
+      ));
+    });
+    const port = await start(server);
+    try {
+      await assert.rejects(
+        requestPeer(new URL(`http://fixture.example:${port}/`), peer, "GET", 1000, signal()),
+        {code: "RESPONSE_PROTOCOL"},
+      );
+    } finally { await new Promise(resolve => server.close(resolve)); }
+  }
+});
+
+test("transfer codings other than a single chunked are protocol errors", async () => {
+  const body = gzipSync(Buffer.from("hi"));
+  const framed = [`${body.length.toString(16)}\r\n`, body, "\r\n0\r\n\r\n"];
+  for (const fields of [
+    ["Transfer-Encoding: gzip, chunked"],
+    ["Transfer-Encoding: gzip", "Transfer-Encoding: chunked"],
+    ["Transfer-Encoding: chunked, chunked"],
+  ]) {
+    for (const status of ["200 OK", "302 Found"]) {
+      await wire([`HTTP/1.1 ${status}\r\nLocation: /next\r\n${fields.join("\r\n")}\r\n\r\n`, ...framed],
+        rejectsWith("RESPONSE_PROTOCOL"));
+    }
+  }
+  await wire([head("Transfer-Encoding: Chunked"), "2\r\nhi\r\n0\r\n\r\n"],
+    async pending => assert.equal(await (await pending).response.text(), "hi"));
+});
 
 test("concatenated gzip members stay supported", async () => {
   const member = gzipSync(Buffer.from("hi"));

@@ -224,6 +224,24 @@ test('overridden signal members cannot leak errors or break cancellation', async
   }
 })
 
+test('a signal that turns hostile after validation cannot leak its error', async () => {
+  // Turn hostile after each successive property read, covering validation and registration.
+  for (let allowed = 0; allowed <= 8; allowed++) {
+    let reads = 0
+    const signal = new Proxy(new AbortController().signal, {
+      get(target, key) {
+        if (++reads > allowed) throw new Error('SECRET')
+        return Reflect.get(target, key)
+      },
+    })
+    try {
+      await harness().fetch({signal})
+    } catch (error) {
+      assert.ok(error instanceof SafeFetchError, `after ${allowed} reads: ${error}`)
+    }
+  }
+})
+
 test('total deadline aborts an active request', async () => {
   let requestSignal
   await assert.rejects(runFetch('https://fixture.example/',{timeoutMs:10},{

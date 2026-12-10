@@ -25,13 +25,18 @@ export interface ValidatedUrl {
 
 function invalid(): never { throw new SafeFetchError("INVALID_POLICY"); }
 
-function keys(value: unknown, permitted: readonly string[]): void {
+// Validates and copies in one pass, so what is checked is exactly what is kept.
+function record(value: unknown, permitted: readonly string[]): Record<string, unknown> {
   if (value === null || typeof value !== "object" ||
       ![null, Object.prototype].includes(Object.getPrototypeOf(value))) invalid();
+  const copy: Record<string, unknown> = {};
   for (const key of Reflect.ownKeys(value)) {
+    const descriptor = Object.getOwnPropertyDescriptor(value, key);
     if (typeof key !== "string" || !permitted.includes(key) ||
-        !("value" in Object.getOwnPropertyDescriptor(value, key)!)) invalid();
+        !descriptor || !("value" in descriptor)) invalid();
+    copy[key] = descriptor.value;
   }
+  return copy;
 }
 
 function list<T>(value: readonly T[], valid: (item: T) => boolean): readonly T[] {
@@ -54,7 +59,7 @@ function canonicalRule(host: string): string {
 
 function rules(value: Rules | undefined) {
   if (value === undefined) return {};
-  keys(value, ["hosts", "cidrs"]);
+  record(value, ["hosts", "cidrs"]);
   const strings = (items: readonly string[]) => list(items, item => typeof item === "string");
   return {
     hosts: value.hosts === undefined ? undefined : strings(value.hosts).map(canonicalRule),
@@ -63,10 +68,10 @@ function rules(value: Rules | undefined) {
 }
 
 function compile(policy: UrlPolicy) {
-  keys(policy, ["allowedSchemes", "allowedPorts", "allowlist", "denylist", "mixedDnsAnswers", "nat64Prefixes"]);
+  record(policy, ["allowedSchemes", "allowedPorts", "allowlist", "denylist", "mixedDnsAnswers", "nat64Prefixes"]);
   if (policy.allowedSchemes !== undefined) list(policy.allowedSchemes, s => s === "http" || s === "https");
   if (policy.allowedPorts !== undefined) {
-    keys(policy.allowedPorts, ["http", "https"]);
+    record(policy.allowedPorts, ["http", "https"]);
     for (const ports of Object.values(policy.allowedPorts)) {
       list(ports, n => Number.isSafeInteger(n) && n >= 1 && n <= 65535);
     }
@@ -74,15 +79,6 @@ function compile(policy: UrlPolicy) {
   if (policy.mixedDnsAnswers !== undefined && !["reject", "filter"].includes(policy.mixedDnsAnswers)) invalid();
   const prefixes = policy.nat64Prefixes === undefined ? [] : list(policy.nat64Prefixes, p => typeof p === "string");
   return { allow: rules(policy.allowlist), deny: rules(policy.denylist), nat64: translationPrefixes(prefixes) };
-}
-
-function record(value: unknown, permitted: readonly string[]): Record<string, unknown> {
-  keys(value, permitted);
-  const copy: Record<string, unknown> = {};
-  for (const key of Reflect.ownKeys(value as object) as string[]) {
-    copy[key] = Object.getOwnPropertyDescriptor(value, key)!.value;
-  }
-  return copy;
 }
 
 function items(value: unknown): unknown {

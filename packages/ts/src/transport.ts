@@ -56,7 +56,10 @@ function classifyRequestError(
   const code = errorCode(error);
   if (!tcpConnected && code && CONNECT_FAILURES.has(code)) return new DialFailure();
   if (secure && !secureConnected) return new SafeFetchError('TLS');
-  if (code?.startsWith('HPE_')) return new SafeFetchError('RESPONSE_PROTOCOL');
+  // Node reports a close or reset before the message ends as ECONNRESET.
+  if (code?.startsWith('HPE_') || (tcpConnected && code === 'ECONNRESET')) {
+    return new SafeFetchError('RESPONSE_PROTOCOL');
+  }
   return new SafeFetchError('CONNECTION');
 }
 
@@ -104,6 +107,33 @@ function makeDecoder(coding: string) {
   }
 }
 
+// Reads on after the decoder has stopped, because broken framing outranks a bad coding.
+// Resolves false once the peer has sent more than `budget` further bytes.
+async function framingEnds(
+  message: http.IncomingMessage,
+  budget: number,
+  signal: AbortSignal,
+): Promise<boolean> {
+  let seen = 0;
+  let count: ((chunk: Buffer) => void) | undefined;
+  const exceeded = new Promise<boolean>(resolve => {
+    count = chunk => {
+      seen += chunk.length;
+      if (seen > budget) resolve(false);
+    };
+    message.on('data', count);
+  });
+  message.resume();
+  try {
+    return await Promise.race([finished(message).then(() => true), exceeded]);
+  } catch {
+    if (signal.aborted) throw abortError(signal);
+    throw new SafeFetchError('RESPONSE_PROTOCOL');
+  } finally {
+    message.off('data', count!);
+  }
+}
+
 async function readResponseBody(
   message: http.IncomingMessage,
   method: 'GET' | 'HEAD',
@@ -133,6 +163,7 @@ async function readResponseBody(
   }
   const chunks: Buffer[] = [];
   let length = 0;
+  let corrupt = false;
   try {
     for await (const chunk of decoder ?? message) {
       if (signal.aborted) throw abortError(signal);
@@ -144,25 +175,21 @@ async function readResponseBody(
   } catch (error) {
     if (signal.aborted) throw abortError(signal);
     if (error instanceof SafeFetchError) throw error;
-    throw new SafeFetchError(decoder ? 'RESPONSE_ENCODING' : 'RESPONSE_PROTOCOL');
+    if (!decoder) throw new SafeFetchError('RESPONSE_PROTOCOL');
+    corrupt = true;
   } finally {
     decoder?.destroy();
   }
 
   if (decoder) {
-    // Inflate and Brotli stop at the end of their stream and ignore the rest; read the
-    // whole message before comparing what arrived with what the decoder consumed.
     message.unpipe(decoder);
-    message.resume();
-    try {
-      await finished(message);
-    } catch {
-      if (signal.aborted) throw abortError(signal);
-      throw new SafeFetchError('RESPONSE_PROTOCOL');
-    }
+    if (!await framingEnds(message, maximum, signal)) throw new SafeFetchError('RESPONSE_ENCODING');
   }
   if (!message.complete) throw new SafeFetchError('RESPONSE_PROTOCOL');
-  if (decoder && decoder.bytesWritten !== encodedLength) throw new SafeFetchError('RESPONSE_ENCODING');
+  // Inflate and Brotli ignore what follows their stream, so compare arrival with consumption.
+  if (corrupt || (decoder && decoder.bytesWritten !== encodedLength)) {
+    throw new SafeFetchError('RESPONSE_ENCODING');
+  }
   const buffer = new ArrayBuffer(length);
   const bytes = new Uint8Array(buffer);
   let offset = 0;
@@ -297,6 +324,11 @@ export function requestPeer(
         if (signal.aborted) throw abortError(signal);
         const status = message.statusCode;
         if (status === undefined || status < 200 || status > 599) {
+          throw new SafeFetchError('RESPONSE_PROTOCOL');
+        }
+        // Only chunked is decoded here; any other transfer coding would reach the caller raw.
+        const transfer = headerValues(message, 'transfer-encoding');
+        if (transfer.length && (transfer.length > 1 || transfer[0]!.trim().toLowerCase() !== 'chunked')) {
           throw new SafeFetchError('RESPONSE_PROTOCOL');
         }
         if (REDIRECT_STATUSES.has(status)) {

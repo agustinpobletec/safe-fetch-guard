@@ -31,10 +31,6 @@ export async function runFetch(input: string, options: SafeFetchOptions, deps: D
   const timer = setTimeout(expire, Math.max(0,config.timeoutMs - (performance.now()-start)))
   // Platform methods only: the caller's signal may carry replaced members.
   const caller = config.signal
-  if (caller) {
-    EventTarget.prototype.addEventListener.call(caller,'abort',cancel,{once:true})
-    if (isAborted(caller)) cancel()
-  }
   const cancelled = new Promise<never>((_,reject) => {
     controller.signal.addEventListener('abort',() => reject(controller.signal.reason),{once:true})
   })
@@ -68,13 +64,23 @@ export async function runFetch(input: string, options: SafeFetchOptions, deps: D
       current = next
     }
   }
-  try { return await Promise.race([execute(),cancelled]) }
+  try {
+    if (caller) {
+      EventTarget.prototype.addEventListener.call(caller,'abort',cancel,{once:true})
+      if (isAborted(caller)) cancel()
+    }
+    return await Promise.race([execute(),cancelled])
+  }
   catch (error) {
     check()
     throw error instanceof SafeFetchError ? error : new SafeFetchError('CONNECTION')
   } finally {
     clearTimeout(timer)
-    if (caller) EventTarget.prototype.removeEventListener.call(caller,'abort',cancel)
+    try {
+      if (caller) EventTarget.prototype.removeEventListener.call(caller,'abort',cancel)
+    } catch {
+      // Only a hostile signal can throw here; it must not replace the outcome.
+    }
   }
 }
 
