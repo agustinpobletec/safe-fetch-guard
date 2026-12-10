@@ -134,6 +134,13 @@ class Framing(unittest.TestCase):
         self.body(SIZED + b"\r\n", None, method="HEAD")
         self.rejects("CONNECTION", b"HTTP/1.1 205 R\r\nContent-Length: 5\r\n\r\nab")
 
+    def test_empty_query_is_not_sent(self) -> None:
+        for path, sent in (("/p?", b"/p"), ("/p?#f", b"/p"), ("/p?a=1", b"/p?a=1")):
+            requests: list[bytes] = []
+            with self.subTest(path=path), loopback([SIZED + b"\r\nok"], requests) as port:
+                fetch(port, path=path)
+                self.assertTrue(requests[0].startswith(b"GET " + sent + b" HTTP/1.1\r\n"))
+
     def test_corrupt_codings(self) -> None:
         packed = gzip.compress(b"hello")
         for coding, payload in (

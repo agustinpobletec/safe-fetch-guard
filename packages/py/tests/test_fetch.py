@@ -34,6 +34,16 @@ class FetchTests(unittest.TestCase):
         with patch("safe_fetch_guard._resolver.Thread", cancel):
             self.assertEqual(run({"signal": signal}, lambda *args: ""), "ABORTED")
 
+    def test_cancellation_precedes_a_transport_error(self):
+        signal = Event()
+        def request(*args):
+            signal.set()
+            raise SafeFetchError("RESPONSE_PROTOCOL")
+        with self.assertRaises(SafeFetchError) as error:
+            run_fetch("https://fixture.example", {"signal": signal},
+                      lambda name: [("8.8.8.8", 4)], request)
+        self.assertEqual(error.exception.code, "ABORTED")
+
     def test_downgrade(self):
         names = []
         def lookup(name):

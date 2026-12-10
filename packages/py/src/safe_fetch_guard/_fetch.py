@@ -82,6 +82,9 @@ def _follow(
             remaining()
             try:
                 result = request(target, peer, config, remaining)
+            except SafeFetchError:
+                remaining()
+                raise
             except DialFailure:
                 remaining()
                 continue
