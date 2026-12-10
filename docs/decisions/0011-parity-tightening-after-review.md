@@ -15,7 +15,7 @@ Both languages apply these rules.
 - A host that still ends in a dot after one final dot is removed is `HOST`.
 - U+0085 and lone surrogates in URL or redirect text are rejected.
 - Forbidden host code points and ports above 65535 are `INVALID_URL`.
-- A final status outside 200-599, and any 101, is `RESPONSE_PROTOCOL`. Interim 102-199 responses are skipped under the same header budget and deadline.
+- A final status outside 200-599, and any 101, is `RESPONSE_PROTOCOL`. Interim 102-199 responses are skipped under the same deadline.
 - A message that is cut off, reset or mis-framed is `RESPONSE_PROTOCOL`, including when no response byte arrived.
 - With intact framing, a corrupt, empty, truncated or surplus-bearing content coding is `RESPONSE_ENCODING`.
 - When a body is both mis-framed and badly coded, framing wins. The check reads at most `maxResponseBytes` further encoded bytes before reporting `RESPONSE_ENCODING`.
@@ -32,7 +32,8 @@ Both languages apply these rules.
 
 - Python rejects ASCII `xn--` labels that TypeScript accepts. It fails closed. Changing it needs an equivalent IDNA check and its own decision.
 - Python rejects Brotli ([ADR 0009](0009-python-core-and-parity.md)).
-- Node's header size limit does not count padding whitespace; Python's raw byte budget does.
+- The 16 KiB header limit is counted differently. Python counts every raw byte of every head, interim heads included. Node does not count padding or line bytes the same way and does not add interim heads, so TypeScript accepts some responses that Python rejects.
+- A reset that arrives immediately after a complete response, and a body that is both badly coded and mis-framed near the `maxResponseBytes` drain limit, can give different codes depending on packet timing.
 
 ## Consequences
 
