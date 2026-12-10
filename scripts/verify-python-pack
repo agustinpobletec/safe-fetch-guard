@@ -19,7 +19,18 @@ NAME = "safe_fetch_guard"
 VERSION = "0.1.0"
 DIST_INFO = f"{NAME}-{VERSION}.dist-info"
 SDIST_ROOT = f"{NAME}-{VERSION}"
-BACKEND_VERSION = "3.12.0"
+
+
+def backend_version(pyproject: Path) -> str:
+    """The exact flit_core pin declared for the build, so updates have one source."""
+    import tomllib  # CPython 3.11+; the best-effort 3.10 tests still import this script.
+
+    data = tomllib.loads(pyproject.read_text(encoding="utf-8"))
+    for requirement in data["build-system"]["requires"]:
+        name, separator, version = requirement.partition("==")
+        if name.strip() == "flit_core" and separator:
+            return version.strip()
+    raise ValueError("The build backend must be pinned with ==")
 
 
 def run(*args: str, cwd: Path, env: dict[str, str] | None = None) -> None:
@@ -86,7 +97,7 @@ def main() -> None:
     export = parser.parse_args().outdir
     if export is not None and export.exists() and any(export.iterdir()):
         raise ValueError("Output directory must be empty")
-    if importlib.metadata.version("flit_core") != BACKEND_VERSION:
+    if importlib.metadata.version("flit_core") != backend_version(PACKAGE / "pyproject.toml"):
         raise ValueError("Install the pinned build backend before verification")
     with tempfile.TemporaryDirectory() as name:
         working = Path(name)
