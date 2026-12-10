@@ -16,10 +16,11 @@ CERTS = Path(__file__).resolve().parents[3] / "packages/ts/test/certs"
 
 
 class LocalTLS(unittest.TestCase):
-    def exchange(self, hostname: str, trust: bool) -> tuple[Response | str, list, bytes]:
+    def exchange(self, hostname: str, trust: bool,
+                 names: list | None = None) -> tuple[Response | str, list, bytes]:
         server_context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         server_context.load_cert_chain(CERTS / "loopback.crt", CERTS / "loopback.key.pem")
-        names = []
+        names = [] if names is None else names
         server_context.set_servername_callback(lambda sock, name, ctx: names.append(name))
         client_context = ssl.create_default_context(cafile=str(CERTS / "loopback.crt") if trust else None)
         received = bytearray()
@@ -68,6 +69,12 @@ class LocalTLS(unittest.TestCase):
 
     def test_identity_and_trust_fail_closed(self) -> None:
         for host, trust in (("wrong.example", True), ("fixture.example", False)):
-            with self.subTest(host=host), self.assertRaises(SafeFetchError) as caught:
-                self.exchange(host, trust)
-            self.assertEqual(caught.exception.code, "TLS")
+            names: list[str | None] = []
+            with self.subTest(host=host):
+                with self.assertRaises(SafeFetchError) as caught:
+                    self.exchange(host, trust, names)
+                self.assertEqual(caught.exception.code, "TLS")
+                # The handshake reached the server, and the certificate is why it failed.
+                self.assertEqual(names, [host])
+                self.assertIsInstance(caught.exception.__context__,
+                                      ssl.SSLCertVerificationError)

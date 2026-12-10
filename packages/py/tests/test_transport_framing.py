@@ -12,7 +12,8 @@ CHUNKED = OK + b"Transfer-Encoding: chunked\r\n\r\n"
 
 class Framing(unittest.TestCase):
     def assert_protocol(self, wire: bytes, *, method: str = "GET", max_bytes: int = 65536) -> None:
-        with loopback([wire]) as port, self.assertRaises(SafeFetchError) as caught:
+        with loopback([wire], strict=True) as port, \
+                self.assertRaises(SafeFetchError) as caught:
             fetch(port, method=method, max_bytes=max_bytes)
         self.assertEqual(caught.exception.code, "RESPONSE_PROTOCOL")
 

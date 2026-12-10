@@ -22,8 +22,9 @@ class Framing(unittest.TestCase):
     def rejects(self, code: str, *wires: bytes, **options: object) -> None:
         for wire in wires:
             with self.subTest(wire=wire[:80], length=len(wire)):
-                with self.assertRaises(SafeFetchError) as caught:
-                    self.exchange(wire, **options)
+                with loopback([wire], strict=True) as port, \
+                        self.assertRaises(SafeFetchError) as caught:
+                    fetch(port, **options)
                 self.assertEqual(caught.exception.code, code)
 
     def body(self, wire: bytes, expected: bytes | None, status: int = 200,

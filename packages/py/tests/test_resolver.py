@@ -34,9 +34,15 @@ class ResolverTests(unittest.TestCase):
             self.assertEqual(caught.exception.code, "DNS")
 
     def test_literal_bypasses_lookup(self) -> None:
-        peers = resolve_peers(target("8.8.8.8"), compile_policy({}),
-                              lambda name: self.fail(name), lambda: 1.0)
-        self.assertEqual(peers, ["8.8.8.8"])
+        names: list[str] = []
+
+        def lookup(name: str) -> list[tuple[str, int]]:
+            # Raising here would only be seen as a failed lookup, so record the call.
+            names.append(name)
+            return []
+
+        peers = resolve_peers(target("8.8.8.8"), compile_policy({}), lookup, lambda: 1.0)
+        self.assertEqual((peers, names), (["8.8.8.8"], []))
 
     def test_lookup_failure_and_filtering(self) -> None:
         def failed(name: str) -> list[tuple[str, int]]:
@@ -57,6 +63,8 @@ class ResolverTests(unittest.TestCase):
             peers = resolve_peers(target(), compile_policy({}),
                                   lambda name: [("8.8.8.8", 4)], lambda: 1.0)
         self.assertEqual(peers, ["8.8.8.8"])
+        self.assertEqual(slots.acquire.call_count, 2)
+        slots.release.assert_called_once_with()
 
         calls: list[int] = []
 

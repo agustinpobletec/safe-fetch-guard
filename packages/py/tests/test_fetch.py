@@ -63,14 +63,20 @@ class FetchTests(unittest.TestCase):
 
     def test_late_dns(self):
         release = Event()
+        entered, dialed = [], []
         def lookup(name):
+            entered.append(name)
             release.wait(1)
             return [("8.8.8.8", 4)]
+        def request(*args):
+            dialed.append(args)
+            return ""
         try:
             with self.assertRaises(SafeFetchError) as error:
-                run_fetch("https://fixture.example", {"timeout_ms":10}, lookup,
-                          lambda *args: self.fail("dialed"))
+                run_fetch("https://fixture.example", {"timeout_ms":200}, lookup, request)
             self.assertEqual(error.exception.code, "TIMEOUT")
+            # A failing double would be reported as TIMEOUT too, so record the calls.
+            self.assertEqual((entered, dialed), (["fixture.example."], []))
         finally:
             release.set()
 
@@ -114,11 +120,14 @@ class FetchTests(unittest.TestCase):
     def test_no_implicit_resolution_or_retry_after_error(self):
         from safe_fetch_guard._transport import Response
         response = Response(200, "OK", (), b"")
+        looked_up = []
         def no_lookup(name):
-            self.fail(name)
+            looked_up.append(name)
+            return [("8.8.8.8", 4)]
         result = run_fetch("https://8.8.8.8", {}, no_lookup, lambda *args: response)
         self.assertEqual((result.status, result.body), (response.status, response.body))
         self.assertEqual(result.url, "https://8.8.8.8/")
+        self.assertEqual(looked_up, [])
         for exception, code in ((ValueError("sensitive"), "CONNECTION"), (SafeFetchError("TLS"), "TLS")):
             calls = []
             def request(target, peer, config, remaining):

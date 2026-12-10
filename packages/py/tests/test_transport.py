@@ -131,7 +131,7 @@ class Transport(unittest.TestCase):
                         b"Transfer-Encoding: chunked\r\nContent-Length: 2\r\n",
                         b"Transfer-Encoding: identity\r\n"):
             wire = b"HTTP/1.1 200 OK\r\n" + headers + b"\r\nok"
-            with self.subTest(headers=headers), loopback([wire]) as port, \
+            with self.subTest(headers=headers), loopback([wire], strict=True) as port, \
                     self.assertRaises(SafeFetchError) as caught:
                 fetch(port)
             self.assertEqual(caught.exception.code, "RESPONSE_PROTOCOL")
@@ -145,14 +145,15 @@ class Transport(unittest.TestCase):
         self.assertEqual(response.body, b"ok")
 
     def test_truncated_responses(self) -> None:
-        with loopback([b"HTTP/1.1 200 OK\r\nContent-Length: 10\r\n\r\nok"]) as port, \
+        short = b"HTTP/1.1 200 OK\r\nContent-Length: 10\r\n\r\nok"
+        with loopback([short], strict=True) as port, \
                 self.assertRaises(SafeFetchError) as caught:
             fetch(port)
         self.assertEqual(caught.exception.code, "RESPONSE_PROTOCOL")
         payload = gzip.compress(b"ok")[:-2]
         for length, code in ((len(payload), "RESPONSE_ENCODING"), (5, "RESPONSE_PROTOCOL")):
             head = b"HTTP/1.1 200 OK\r\nContent-Encoding: gzip\r\nContent-Length: %d\r\n\r\n" % length
-            with self.subTest(length=length), loopback([head + payload]) as port, \
+            with self.subTest(length=length), loopback([head + payload], strict=True) as port, \
                     self.assertRaises(SafeFetchError) as caught:
                 fetch(port)
             self.assertEqual(caught.exception.code, code)
@@ -176,12 +177,12 @@ class Transport(unittest.TestCase):
 
     def test_header_budget(self) -> None:
         wire = b"HTTP/1.1 200 OK\r\nX-Big: " + b"a" * 20000 + b"\r\n\r\n"
-        with loopback([wire]) as port, self.assertRaises(SafeFetchError) as caught:
+        with loopback([wire], strict=True) as port, self.assertRaises(SafeFetchError) as caught:
             fetch(port)
         self.assertEqual(caught.exception.code, "RESPONSE_PROTOCOL")
 
     def test_malformed_status_line(self) -> None:
-        with loopback([b"not http\r\n\r\n"]) as port, \
+        with loopback([b"not http\r\n\r\n"], strict=True) as port, \
                 self.assertRaises(SafeFetchError) as caught:
             fetch(port)
         self.assertEqual(caught.exception.code, "RESPONSE_PROTOCOL")

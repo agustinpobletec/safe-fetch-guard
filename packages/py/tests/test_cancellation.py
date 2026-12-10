@@ -21,8 +21,9 @@ def _never_ready(self: object, timeout: float | None = None) -> list[object]:
 
 class Cancellation(unittest.TestCase):
     expected = "ABORTED"
-    # The caller signals after this delay; the total deadline is much later.
-    signal_after, timeout_ms = 0.2, 4000
+    # The caller signals after this delay; the total deadline is much later. Both delays leave
+    # time to reach the stage under test, which each test then asserts.
+    signal_after, timeout_ms = 0.5, 4000
 
     def run_cancelled(self, port: int, scheme: str = "http") -> None:
         signal = threading.Event()
@@ -44,20 +45,23 @@ class Cancellation(unittest.TestCase):
 
     def stalled(self, prefix: bytes, scheme: str = "http") -> None:
         closed = threading.Event()
+        received = bytearray()
 
         def stall(connection: socket.socket) -> None:
             connection.sendall(prefix)
             try:
-                while connection.recv(4096):
-                    pass
+                while data := connection.recv(4096):
+                    received.extend(data)
             except ConnectionError:
                 pass
             closed.set()
 
         if scheme == "http":
-            with loopback([stall]) as port:
+            requests: list[bytes] = []
+            with loopback([stall], requests) as port:
                 self.run_cancelled(port)
                 self.assertTrue(closed.wait(2), "client socket was left open")
+            self.assertTrue(requests[0].endswith(b"\r\n\r\n"), "the request was not sent")
             return
         # A silent TLS peer never sends a request terminator, so serve it by hand.
         with socket.socket() as listener:
@@ -76,6 +80,8 @@ class Cancellation(unittest.TestCase):
             self.run_cancelled(listener.getsockname()[1], scheme)
             self.assertTrue(closed.wait(2), "client socket was left open")
             worker.join(5)
+        # A TLS handshake record: without one the handshake never started.
+        self.assertEqual(bytes(received[:2]), b"\x16\x03")
 
     def test_response_read(self) -> None:
         self.stalled(b"")
@@ -86,9 +92,10 @@ class Cancellation(unittest.TestCase):
 
     def test_connect(self) -> None:
         # The dial itself is doubled: loopback cannot stall a connect.
-        with patch("socket.socket.connect", side_effect=BlockingIOError), \
+        with patch("socket.socket.connect", side_effect=BlockingIOError) as connect, \
                 patch.object(selectors.DefaultSelector, "select", _never_ready):
             self.run_cancelled(9)
+        connect.assert_called_once()
 
     def test_send(self) -> None:
         with socket.socket() as listener:
@@ -114,7 +121,7 @@ class Deadline(Cancellation):
     """The same blocked stages, ended by the total deadline instead of the caller."""
 
     expected = "TIMEOUT"
-    signal_after, timeout_ms = 30.0, 200
+    signal_after, timeout_ms = 30.0, 500
 
 
 if __name__ == "__main__":

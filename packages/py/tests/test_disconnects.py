@@ -59,7 +59,8 @@ class Disconnects(unittest.TestCase):
 
     def test_send_failure_is_a_protocol_error(self) -> None:
         # The peer answers correctly, so only the injected failure can produce the error.
-        with loopback([OK + b"Content-Length: 0\r\n\r\n"]) as port, \
+        # Strict: a peer left waiting for the request would give up and cause the same code.
+        with loopback([OK + b"Content-Length: 0\r\n\r\n"], strict=True) as port, \
                 patch("socket.socket.send", side_effect=ConnectionResetError) as send:
             self.assert_code("RESPONSE_PROTOCOL", port)
         send.assert_called()
@@ -75,7 +76,8 @@ class Disconnects(unittest.TestCase):
             ("RESPONSE_LIMIT", b"HTTP/1.1 205 R\r\nContent-Length: 1025\r\n\r\n" + b"a" * 1025),
             ("RESPONSE_PROTOCOL", head % 40 + b"not gzip"),
         ):
-            with self.subTest(code=code, length=len(wire)), loopback([wire]) as port:
+            with self.subTest(code=code, length=len(wire)), \
+                    loopback([wire], strict=True) as port:
                 self.assert_code(code, port)
         for wire in (head % len(packed) + packed, head % 0):
             with loopback([wire]) as port:

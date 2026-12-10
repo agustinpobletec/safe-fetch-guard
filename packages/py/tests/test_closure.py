@@ -21,6 +21,7 @@ from safe_fetch_guard.adapters.requests import safe_fetch_requests
 
 CERTS = Path(__file__).resolve().parents[3] / "packages/ts/test/certs"
 REAL_CONNECT = _transport._connect
+REAL_REQUEST_PEER = _transport.request_peer
 REAL_SOCKET_CONNECT = socket.socket.connect
 OK = b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok"
 PUBLIC = "93.184.216.34"
@@ -190,11 +191,10 @@ class EntryPoints(unittest.TestCase):
 
 
 class EntryPointsTLS(unittest.TestCase):
-    def exchange(self, entry: Callable[..., object], url: str,
-                 trust: bool = True) -> tuple[object, list[str | None]]:
+    def exchange(self, entry: Callable[..., object], url: str, names: list[str | None],
+                 causes: list[type], trust: bool = True) -> object:
         server_context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         server_context.load_cert_chain(CERTS / "loopback.crt", CERTS / "loopback.key.pem")
-        names: list[str | None] = []
         server_context.set_servername_callback(lambda sock, name, ctx: names.append(name))
         client_context = ssl.create_default_context(
             cafile=str(CERTS / "loopback.crt") if trust else None)
@@ -211,6 +211,14 @@ class EntryPointsTLS(unittest.TestCase):
                     secured.sendall(OK)
             except OSError:
                 return
+
+        def request_peer(*arguments: object) -> object:
+            try:
+                return REAL_REQUEST_PEER(*arguments)  # type: ignore[arg-type]
+            except SafeFetchError as error:
+                # Public errors are redacted; only here is the failure behind one visible.
+                causes.append(type(error.__context__))
+                raise
 
         listener = socket.socket()
         listener.bind(("127.0.0.1", 0))
@@ -230,9 +238,10 @@ class EntryPointsTLS(unittest.TestCase):
                     patch.dict("os.environ", {"HTTPS_PROXY": "http://127.0.0.2:9",
                                               "https_proxy": "http://127.0.0.2:9",
                                               "NO_PROXY": "", "no_proxy": ""}), \
-                    patch("ssl.create_default_context", return_value=client_context):
+                    patch("ssl.create_default_context", return_value=client_context), \
+                    patch("safe_fetch_guard._transport.request_peer", request_peer):
                 try:
-                    return entry(url), names
+                    return entry(url)
                 finally:
                     host = url.split("/")[2]
                     expected = host if host[0].isdigit() else PUBLIC
@@ -244,16 +253,24 @@ class EntryPointsTLS(unittest.TestCase):
     def test_identity_and_trust_hold_through_every_entry_point(self) -> None:
         for name, entry in ENTRY_POINTS:
             with self.subTest(entry=name):
-                response, names = self.exchange(entry, "https://fixture.example/")
-                self.assertEqual((body(response), names), (b"ok", ["fixture.example"]))
-            for url, trust in (("https://wrong.example/", True),
-                               ("https://fixture.example/", False),
-                               # An address that the certificate does not name.
-                               ("https://8.8.8.8/", True)):
+                names: list[str | None] = []
+                causes: list[type] = []
+                response = self.exchange(entry, "https://fixture.example/", names, causes)
+                self.assertEqual((body(response), names, causes),
+                                 (b"ok", ["fixture.example"], []))
+            for url, sni, trust in (
+                    ("https://wrong.example/", "wrong.example", True),
+                    ("https://fixture.example/", "fixture.example", False),
+                    # An address that the certificate does not name; no SNI for a literal.
+                    ("https://8.8.8.8/", None, True)):
                 with self.subTest(entry=name, url=url, trust=trust):
+                    names, causes = [], []
                     with self.assertRaises(SafeFetchError) as caught:
-                        self.exchange(entry, url, trust)
+                        self.exchange(entry, url, names, causes, trust)
                     self.assertEqual(caught.exception.code, "TLS")
+                    # The handshake reached the server, and failed on the certificate.
+                    self.assertEqual((names, causes),
+                                     ([sni], [ssl.SSLCertVerificationError]))
 
 
 class CoreBoundaries(unittest.TestCase):
@@ -262,7 +279,8 @@ class CoreBoundaries(unittest.TestCase):
         chunked = (b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\nContent-Length: 2\r\n\r\n"
                    b"2\r\nok\r\n0\r\n\r\n")
         for wire in (b"HTTP/1.1 101 S\r\n\r\n" + OK, chunked):
-            with self.subTest(wire=wire[:20]), loopback([wire]) as port, routed(port, a=PUBLIC):
+            with self.subTest(wire=wire[:20]), loopback([wire], strict=True) as port, \
+                    routed(port, a=PUBLIC):
                 with self.assertRaises(SafeFetchError) as caught:
                     safe_fetch("http://a.example/")
                 self.assertEqual(caught.exception.code, "RESPONSE_PROTOCOL")

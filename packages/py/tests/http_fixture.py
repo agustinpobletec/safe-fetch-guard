@@ -7,15 +7,26 @@ import threading
 
 
 Response = bytes | Callable[[socket.socket], None]
+# How a client that has seen enough shows up while a response is being sent.
+HANGUP = (BrokenPipeError, ConnectionAbortedError, ConnectionResetError)
 
 
 @contextmanager
-def loopback(responses: list[Response], requests: list[bytes] | None = None) -> Iterator[int]:
+def loopback(responses: list[Response], requests: list[bytes] | None = None,
+             strict: bool = False) -> Iterator[int]:
+    """Serve one scripted response per connection.
+
+    A server error only ends the script, since many tests provoke one. With strict, leaving the
+    block normally also requires every response to have been served, with no error other than
+    the client hanging up while one was being sent. Without it a server that failed before
+    answering looks like a peer that broke the protocol.
+    """
     listener = socket.socket()
     listener.bind(("127.0.0.1", 0))
     listener.listen()
     listener.settimeout(5)
     port = listener.getsockname()[1]
+    failures: list[BaseException] = []
 
     def serve() -> None:
         try:
@@ -34,14 +45,25 @@ def loopback(responses: list[Response], requests: list[bytes] | None = None) -> 
                     if callable(response):
                         response(connection)
                     else:
-                        connection.sendall(response)
-        except OSError:
-            return
+                        try:
+                            connection.sendall(response)
+                        except HANGUP:
+                            if not strict:
+                                raise
+        except BaseException as error:
+            failures.append(error)
+            if not isinstance(error, OSError):
+                raise
 
     worker = threading.Thread(target=serve, daemon=True)
     worker.start()
     try:
         yield port
+        if strict:
+            # Before the listener closes: on Linux that does not wake a blocked accept().
+            worker.join(10)
+            if worker.is_alive() or failures:
+                raise AssertionError(f"loopback script did not finish: {failures!r}")
     finally:
         listener.close()
         worker.join(5)

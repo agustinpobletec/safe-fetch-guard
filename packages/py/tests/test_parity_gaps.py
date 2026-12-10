@@ -72,7 +72,7 @@ class ParityGaps(unittest.TestCase):
             (b"HTTP/2.0", b""),
         ):
             wire = line + b" 103 Early\r\n" + fields + b"\r\n" + ok
-            with self.subTest(wire=wire), loopback([wire]) as port:
+            with self.subTest(wire=wire), loopback([wire], strict=True) as port:
                 with self.assertRaises(SafeFetchError) as caught:
                     fetch(port)
                 self.assertEqual(caught.exception.code, "RESPONSE_PROTOCOL")
@@ -89,9 +89,11 @@ class ParityGaps(unittest.TestCase):
 
         ok = b"Content-Length: 2\r\n\r\nok"
         for value in (b"chunked\t", b"chunked \t", b"chunked\xa0"):
-            with self.subTest(value=value), self.assertRaises(SafeFetchError) as caught:
-                get(b"HTTP/1.1 200 OK\r\nTransfer-Encoding: " + value
+            wire = (b"HTTP/1.1 200 OK\r\nTransfer-Encoding: " + value
                     + b"\r\n\r\n2\r\nok\r\n0\r\n\r\n")
+            with self.subTest(value=value), loopback([wire], strict=True) as port, \
+                    self.assertRaises(SafeFetchError) as caught:
+                fetch(port)
             self.assertEqual(caught.exception.code, "RESPONSE_PROTOCOL")
         with self.assertRaises(SafeFetchError) as caught:
             get(b"HTTP/1.1 301 M\r\nLocation: \xa0\r\n\r\n")
