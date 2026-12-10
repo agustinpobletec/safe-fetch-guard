@@ -8,6 +8,17 @@ All notable changes to this project will be documented here. This changelog foll
 
 - User, integration, and contributor documentation for the TypeScript package.
 - Unpublished Python 3.11+ standard-library port with shared-fixture parity and optional `requests` and `httpx` adapters.
+- CycloneDX SBOM generation and a manual PyPI trusted-publishing workflow, not yet run.
+
+### Changed
+
+- Development toolchain moves to TypeScript 7. Emitted JavaScript and declarations are unchanged by the upgrade.
+
+### Fixed
+
+- `safeFetch` could drop caller allow and deny rules held in prototypes or non-enumerable properties.
+- Truncated, reset or mis-framed responses could be returned as successful or hang until the deadline.
+- Header and status-line validation, interim responses, status range, content-coding errors, cancellation and adapter header handling. See [ADR 0011](docs/decisions/0011-parity-tightening-after-review.md).
 
 ## [0.1.0] - Unreleased
 
