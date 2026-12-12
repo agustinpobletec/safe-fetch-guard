@@ -85,8 +85,8 @@ These local hashes identify the `b6137aa` source build. The release workflow wil
 
 | Criterion ([acceptance](PHASE_7_8_ACCEPTANCE.md)) | State |
 | --- | --- |
-| Phase 6 is on `main` | `main` remains at sanitized `62a999b`; Python source commit `b6137aa` is included in evidence candidate `02da915`, which passed CI #60. Its docs-only descendant `c62ea53` passed CI #61; owner approval is required for integration |
-| Python workflow results are real | Hosted runs #43 and #45 passed at exact `62a999b`; CI #60 passed all 11 jobs at `02da915` and CI #61 passed all 11 at `c62ea53`, including Python 3.12 pack verification. Verify any later descendant's exact SHA before integration |
+| Phase 6 is on `main` | `main` remains at sanitized `62a999b`; Python source commit `b6137aa` is included in evidence candidates `02da915`, `c62ea53` and `f9b1b3f`, which passed CI #60, #61 and #62 respectively. Owner approval is required for integration |
+| Python workflow results are real | Hosted runs #43 and #45 passed at exact `62a999b`; CI #60, #61 and #62 passed all 11 jobs on exact evidence descendants `02da915`, `c62ea53` and `f9b1b3f`, including Python 3.12 pack verification. Verify any later descendant's exact SHA before integration |
 | Repository is public and protected | Pending, owner |
 | Private vulnerability reporting works | Pending, owner |
 | Conduct reporting contact exists | Pending, owner |

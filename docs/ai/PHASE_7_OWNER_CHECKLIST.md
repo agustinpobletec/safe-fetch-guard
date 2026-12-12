@@ -14,6 +14,7 @@ The order matters: environments must be protected before any publish variable is
 - [x] Evidence commit `02da915` passed all 11 jobs in [CI #60](https://github.com/agustinpobletec/safe-fetch-guard/actions/runs/49014299539), including Python package verification. Its remote branch ref matched that exact SHA.
 - [x] Scanned all 11 CI #60 job logs (704,512 characters): no target email/path/credential pattern or non-noreply email matched; GitHub listed zero artifacts.
 - [x] Documentation-only descendant `c62ea53` passed all 11 jobs in [CI #61](https://github.com/agustinpobletec/safe-fetch-guard/actions/runs/49015379160); its 11 logs (704,369 characters) had no target pattern match, non-noreply email, or Actions artifact.
+- [x] Evidence descendant `f9b1b3f` passed all 11 jobs in [CI #62](https://github.com/agustinpobletec/safe-fetch-guard/actions/runs/49015884812); its 11 logs (704,430 characters) had no target pattern match, non-noreply email, or Actions artifact.
 - [ ] Before integration, verify CI and scan logs for the exact branch SHA selected for approval; integrate only that authorized SHA.
 - [ ] Before release, verify that the selected `main` commit contains the npm file-path fix. The release workflow uses the file at the tag's commit, so a tag on an older commit could still run the old step.
 
