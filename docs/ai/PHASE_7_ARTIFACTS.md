@@ -1,6 +1,6 @@
 # Phase 7 artifact evidence
 
-Built and checked on 2026-12-10 from commit `667c281` on Windows with CPython 3.12.10, Node 26.14.0 and npm 11.21.3. Local only: no release workflow has run and nothing is published. A release commit must be built and verified again.
+The initial artifacts were built and checked on 2026-12-10 from commit `667c281` on Windows with CPython 3.12.10, Node 26.14.0 and npm 11.21.3. The [0.1.0 candidate evidence](STATE.md#phase-7-local-release-candidate-010-2026-12-11) records the newer local artifacts. The hosted workflows still need to build and verify the reviewed release commit.
 
 ## Artifacts
 
@@ -43,8 +43,8 @@ Transitive dependencies of the minimum versions were recent releases (urllib3 2.
 | Conduct reporting contact exists | Pending, owner |
 | Package names are usable | Pending, owner |
 | npm first publication has an approved procedure | Pending, owner; options in the [checklist](PHASE_7_OWNER_CHECKLIST.md#5-npm) |
-| Versions and changelog agree | Met locally: `check-docs` passes. No tag exists |
-| Artifacts are verified | Met locally on `667c281`; pending on the release commit |
+| Versions and changelog agree | Local `0.1.0` check passed. Tag verification awaits the authorized release |
+| Artifacts are verified | The local candidate uses the verified archives from `ce9e2a7`. Hosted verification remains pending |
 | Release evidence exists | Pending publication |
 | Registry installation works | Pending publication |
 | Announcement and issues are approved | Drafts re-checked against the tree; approval pending, owner |

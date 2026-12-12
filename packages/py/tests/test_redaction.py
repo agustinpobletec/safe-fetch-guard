@@ -148,14 +148,21 @@ class Redaction(unittest.TestCase):
     def test_a_missing_client_library_leaves_no_input_in_frames(self) -> None:
         for name, adapter in ADAPTERS:
             with self.subTest(client=name), patch.dict(sys.modules, {name: None}):
-                try:
+                with self.assertRaises(ModuleNotFoundError) as expected:
                     importlib.import_module(name)
-                except ModuleNotFoundError as error:
-                    expected = (ModuleNotFoundError, error.name, str(error))
                 try:
                     adapter(SECRET_URL, **SECRET_OPTIONS)
                 except ModuleNotFoundError as error:
-                    self.assertEqual((type(error), error.name, str(error)), expected)
+                    self.assertIs(type(error), ModuleNotFoundError)
+                    self.assertEqual(error.name, name)
+                    self.assertEqual(error.args, expected.exception.args)
+                    self.assertEqual(error.path, expected.exception.path)
+                    self.assertIsNone(error.__cause__)
+                    self.assertIsNone(error.__context__)
+                    self.assertNotIn("SECRET", repr(vars(error)))
+                    formatted = "".join(traceback.format_exception(error))
+                    self.assertNotIn(SECRET_URL, formatted)
+                    self.assertNotIn("SECRET.example", formatted)
                     self.assert_frames_hold_no_input(error, adapter.__name__)
                 else:
                     self.fail("no error raised")

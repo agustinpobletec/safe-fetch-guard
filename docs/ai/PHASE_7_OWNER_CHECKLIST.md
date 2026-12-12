@@ -6,7 +6,7 @@ The order matters: environments must be protected before any publish variable is
 
 ## 1. Bring `main` up to date
 
-- [ ] Authorize pushing the commits after `4327070`, wait for hosted CI on them, and authorize merging them to `main`.
+- [ ] Authorize pushing the local candidate recorded in [STATE.md](STATE.md#phase-7-local-release-candidate-010-2026-12-11) to `phase-6-integrate`. Check hosted CI against its exact commit, then authorize integration into `main` separately.
   - They include `1751947`. Until it is on `main`, the npm publish step passes a path that npm [reads as a GitHub repository](https://docs.npmjs.com/cli/v11/using-npm/package-spec/) instead of the built tarball. Leave `NPM_TRUSTED_PUBLISHING_ENABLED` unset.
   - A run uses the [workflow file of its own tag](https://docs.github.com/en/actions/concepts/workflows-and-actions/workflows), so a tag on an older commit would still run the old step.
   - Check afterwards: the publish step on `main` reads `archives=(./release-assets/*.tgz)`.

@@ -68,6 +68,14 @@ These commits came after the closure. They are local to `phase-6-integrate`: `ma
 | `9841fd6` | `check-docs` pins the three publish lines and rejects any other `npm publish` in a workflow | PC-01 |
 | `b13d289` | The Python release workflow dates archive members from the commit. Local builds were byte-identical this way; the workflow has never run | — |
 
+### CL-09 local verification
+
+On 2026-12-11, both missing-client subtests passed on Windows with CPython 3.12.10. They check that the adapters preserve the native `ModuleNotFoundError` and that the exception, formatted traceback and package frame locals omit the input. A separate `python -S` check confirmed the same behavior with both clients absent from the import path.
+
+Both subtests failed on the retained package frame locals when the adapter files from `acc092e^` were restored in a temporary copy. The full Python suite passed 135 tests with 99.42% line coverage and 98.43% branch coverage. Ruff, strict mypy, parity for 42 fixtures, 7 options and 17 errors, and offline wheel and sdist verification passed locally.
+
+A second 135-test run also passed and logged a connection reset in a background thread in the existing `test_local_tls.py` fixture.
+
 ## Weak tests that remain (CI-06, open)
 
 | Weakness | What can pass unnoticed | State | Affects the criterion |
@@ -92,5 +100,6 @@ The local follow-up `ae3310d` checks that a DNS worker actually fails at `Thread
 The owner steps are in [PHASE_7_OWNER_CHECKLIST.md](PHASE_7_OWNER_CHECKLIST.md).
 
 - **Before the repository is public:** a local user path remains in history from commit `4809595`, and some commits on `origin/main` carry a personal email address.
-- **Before a release:** merge `1751947` to `main`; run the release workflows; install each extra from the built wheel and exercise it; test or raise the adapter lower bounds; derive the Python `User-Agent` version from the package version (it is still a literal, now checked by `check-docs`).
+- **Local package checks:** wheel installs exercised each adapter at its declared minimum version as recorded in [PHASE_7_ARTIFACTS.md](PHASE_7_ARTIFACTS.md#installation-checks). `check-docs` checks the Python `User-Agent` literal against the package version. Deriving the value from package metadata remains a follow-up.
+- **Before a release:** integrate `1751947` into `main`, then run the release verification on the reviewed commit.
 - **Product, low:** the traceback residual recorded as PC-02.

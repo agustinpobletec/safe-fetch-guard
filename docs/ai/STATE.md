@@ -1,6 +1,6 @@
 # Project state
 
-Last updated: 2026-12-10
+Last updated: 2026-12-11
 
 ## Current phase
 
@@ -331,3 +331,24 @@ Phase 5 merged into main in commit 0ea6ee13d2b4dbb0c5b3fd3a3049fb17ba95ebe2. [Ma
 - **Still not observed.** The CI run on `main` (API 404 and browser extension not connected on a second attempt).
 - **Next owner.** Decide the items in the checklist, starting with a push so hosted CI covers the local commits. Phase 8 is not authorized.
 
+## Phase 7 local version consistency (2026-12-11)
+
+- On `phase-6-integrate` at `ce9e2a7`, `python scripts/check-docs` passed on Windows using the local Python 3.12 executable. It checked 55 Markdown files and 2 executable JavaScript snippets. Its `version_errors()` check compares the TypeScript manifest version with both lockfile version fields, `src/version.ts`, the Python manifest, the Python User-Agent and `scripts/verify-python-pack`. It also requires a matching version section in `CHANGELOG.md`.
+- A separate local read confirmed `0.1.0` in both manifests, both lockfile fields, `packages/ts/src/version.ts` and the first numbered changelog heading, `## [0.1.0] - Unreleased`. The Python README's introductory version and all three wheel examples also matched `0.1.0`.
+- `git tag --list` returned no local tags. For this candidate, tag verification remains pending for `v0.1.0` and `py-v0.1.0`. At the authorized release step, verify that each tag resolves to the reviewed release commit reachable from `main` and matches its package manifest at that commit. Remote tag refs were outside this local check.
+
+## CL-09 local follow-up (2026-12-11)
+
+- Verified the fix already present in `acc092e` and strengthened the missing-client regression for both adapters. Both cases detect the original leak and preserve the native `ModuleNotFoundError`. See [local regression evidence](PHASE_6_CLOSURE.md#cl-09-local-verification).
+
+## Phase 7 local release candidate 0.1.0 (2026-12-11)
+
+- **Candidate scope.** The verified archives came from `phase-6-integrate` at `ce9e2a722b1d7ae4466757cfea6e08e37cc5fd6c`. The candidate contains the CL-09 regression and release records. The package source, manifests, build inputs, and workflows match the archive base. Python's `[tool.flit.sdist]` excludes `tests/`.
+- **TypeScript passed.** On Windows with Node 26.14.0 and npm 11.21.3, `python scripts/check-all` passed context, lint, build, parity (42 fixtures, 7 options, 17 errors), two coverage-gated passes of 191 tests each, `npm run verify:pack` and docs. Overall coverage was 100% lines, 96.98% branches and 98.96% functions. The saved 58-file tarball was also installed offline in a fresh consumer and passed ESM imports, CommonJS requires and strict NodeNext declaration checks in both formats.
+- **Python passed.** On CPython 3.12.10, `python scripts/verify-python-pack --outdir dist/candidate-ce9e2a7/python` built the wheel and sdist with `SOURCE_DATE_EPOCH=1796892506`, checked archive files against source and installed each offline in its own clean venv. The isolated import checks passed for the core API, typing marker, adapter module discovery and extras metadata. Ruff, strict mypy (11 files) and all 135 coverage-gated unit tests passed, including the CL-09 regression. Coverage was 99.42% lines and 98.43% branches.
+- **Artifacts.** The local output is under `dist/candidate-ce9e2a7/`. The npm tarball (`32423` bytes) has SHA-256 `b5f8d2851f44a374a04fde7161b46520e96fa2e5890f3fd74d4911886532b2d6`. The Python wheel (`26391` bytes) has SHA-256 `713f45ace40c3ea94f6ff238775b3813d3a28d37e41aa37593be3cda958a6cfa`. The sdist (`24092` bytes) has SHA-256 `e974cc645ad573a5b133b12b033521697072b1e39c1868c2ebe6065aa6bf8a4c`. The CycloneDX SBOMs bind the archive digests and list zero mandatory runtime dependencies.
+- **Archive reuse.** Compared all 58 npm members byte for byte with the current build and package files. The wheel and sdist passed the file and source checks from `scripts/verify-python-pack`. Their unpacked member names and bytes also match the archives from `667c281` used for the minimum-version extra checks. That payload match allows the previous extra-install results to carry forward. Recomputed all archive and SBOM digests, verified the npm checksum file and checked both SBOMs against the archives and the dependency policy.
+- **Local recheck.** `python scripts/check-all` passed again on Windows with npm in offline mode. Python Ruff, strict mypy and the 135-test coverage gate passed again. The existing `test_local_tls.py` fixture logged a connection reset in its server thread, as recorded in the [closure report](PHASE_6_CLOSURE.md#cl-09-local-verification). The suite completed successfully. The Python `User-Agent` literal remains covered by the version gate.
+- **Next authorization.** Authorize a push of the candidate to `phase-6-integrate` so hosted CI can verify that exact commit. The result of the older `main` run remains unobserved. Integration into `main` requires separate approval. The locally tracked `origin/main` still lacks `1751947`.
+- **Further owner decisions.** Accept or reject the Phase 6 fast-forward deviation. Decide history and privacy disposition, CI-06, PC-02 and the non-blocking Python 3.10 job. Complete visibility, protections, reporting contacts and environments, confirm package identities, and approve the npm bootstrap procedure and PyPI publisher setup before separately authorizing tags and publication. Community drafts await owner approval. [Phase 7 owner checklist](PHASE_7_OWNER_CHECKLIST.md)
+- **Verification limits.** The clean wheel and sdist installs exercised the core without extras. The local Python suite exercised both adapters with the development dependencies installed. The candidate is ready for hosted CI. The hosted matrix, the release workflows on the reviewed `main` commit, verification of `v0.1.0` and `py-v0.1.0`, registry installs, npm provenance and PyPI attestations remain pending. Phase 7 remains open.
