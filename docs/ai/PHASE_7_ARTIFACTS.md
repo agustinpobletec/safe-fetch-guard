@@ -85,15 +85,15 @@ These local hashes identify the `b6137aa` source build. The release workflow wil
 
 | Criterion ([acceptance](PHASE_7_8_ACCEPTANCE.md)) | State |
 | --- | --- |
-| Phase 6 is on `main` | `main` remains at sanitized `62a999b`; candidate `d089499` passed CI #59 but is superseded by local Python fixes. The corrected candidate awaits push, CI and separate owner approval for integration |
-| Python workflow results are real | Hosted runs #43 and #45 passed at exact `62a999b`; CI #59 passed all 11 jobs at `d089499`. The corrected source at `b6137aa` passed local packaging but awaits hosted CI |
+| Phase 6 is on `main` | `main` remains at sanitized `62a999b`; Python source commit `b6137aa` is included in evidence candidate `02da915`, which passed CI #60. Verify the exact selected branch head before integration; owner approval is required |
+| Python workflow results are real | Hosted runs #43 and #45 passed at exact `62a999b`; CI #60 passed all 11 jobs at `02da915`, including Python 3.12 pack verification. Verify any later descendant's exact SHA before integration |
 | Repository is public and protected | Pending, owner |
 | Private vulnerability reporting works | Pending, owner |
 | Conduct reporting contact exists | Pending, owner |
 | Package names are usable | Pending, owner |
 | npm first publication has an approved procedure | Pending, owner; options in the [checklist](PHASE_7_OWNER_CHECKLIST.md#5-npm) |
 | Versions and changelog agree | Local `0.1.0` check passed. Tag verification awaits the authorized release |
-| Artifacts are verified | npm archive evidence is reusable from the unchanged TypeScript package tree; Python hashes recorded above are superseded. Rebuild and clean-install the corrected wheel and sdist. Hosted tag verification remains pending |
+| Artifacts are verified | The npm archive is byte-identical to its previously verified candidate; the corrected Python wheel and sdist for `b6137aa` passed fresh offline clean-environment installs. Hosted tag verification remains pending |
 | Release evidence exists | Pending publication |
 | Registry installation works | Pending publication |
 | Announcement and issues are approved | Drafts re-checked against the tree; approval pending, owner |

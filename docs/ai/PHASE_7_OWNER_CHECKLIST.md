@@ -11,7 +11,9 @@ The order matters: environments must be protected before any publish variable is
 - [x] The owner chose the direct fast-forward deviation. It is no longer a pending decision.
 - [x] CI #59 passed all 11 jobs on exact release-record candidate `d089499c62a895be8d42e3c24cd46d1a602d4492` on `phase-6-integrate`. It includes the traceback-redaction fix (`fd485f9`), package documentation (`78231db`) and Phase 7 records. This run predates the follow-up source fixes recorded below and does not verify the current candidate.
 - [x] Commit `b6137aa` fixes the frame-retention and TLS assertion findings. The wheel and sdist were rebuilt and installed offline in clean environments; npm packaging was freshly packed and remained byte-identical to the verified archive.
-- [ ] Push the updated evidence candidate (push is authorized), wait for CI on its exact SHA and inspect the logs before asking approval to integrate that SHA into `main`.
+- [x] Evidence commit `02da915` passed all 11 jobs in [CI #60](https://github.com/agustinpobletec/safe-fetch-guard/actions/runs/49014299539), including Python package verification. Its remote branch ref matched that exact SHA.
+- [x] Scanned all 11 CI #60 job logs (704,512 characters): no target email/path/credential pattern or non-noreply email matched; GitHub listed zero artifacts.
+- [ ] Before integration, verify CI and scan logs for the exact branch SHA selected for approval; integrate only that authorized SHA.
 - [ ] Before release, verify that the selected `main` commit contains the npm file-path fix. The release workflow uses the file at the tag's commit, so a tag on an older commit could still run the old step.
 
 ## 2. Privacy review before changing visibility
@@ -96,5 +98,5 @@ No GitHub Actions environments exist yet. On GitHub Free, Pro and Team, [require
 ## Decisions still open
 
 - [ ] Explicitly accept or reject the remaining low CI-06 test-coverage limitation before release. It is limited to the simulated OS-blocked connect/send cancellation cases; details are in [SECURITY_FINDINGS.md](SECURITY_FINDINGS.md) and [PHASE_6_CLOSURE.md](PHASE_6_CLOSURE.md#ci-06-follow-up-2026-12-12).
-- [x] PC-02 has a fix in `fd485f9`; PC-03's caller-frame retention cycle and CI-09's skipped TLS assertions were fixed in `b6137aa`. All three pass the 137-test suite; corrected Python artifacts passed clean local installation checks. Hosted CI remains pending.
+- [x] PC-02 has a fix in `fd485f9`; PC-03's caller-frame retention cycle and CI-09's skipped TLS assertions were fixed in `b6137aa`. All three pass the 137-test suite and CI #60; corrected Python artifacts passed clean local installation checks.
 - [ ] The optional Python 3.10 CI job passed in runs #43 and #45. The package itself requires Python 3.11 or later; decide whether to keep this non-blocking job for the release workflow.
