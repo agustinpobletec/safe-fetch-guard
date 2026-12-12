@@ -95,9 +95,10 @@ Request, URL and option failures raise `SafeFetchError` with a stable `code` and
 a fixed message, with no cause, context or input. A call with missing or extra
 positional arguments raises `TypeError`. Calling an adapter without its client
 library installed raises `ModuleNotFoundError`. The package's frames in either
-traceback do not hold the URL or options. This does not extend to an exception
-outside the `Exception` hierarchy, such as `KeyboardInterrupt`, raised during a
-fetch: its traceback can hold them.
+traceback do not hold the URL or options. An exception outside the `Exception`
+hierarchy, such as `KeyboardInterrupt`, is propagated as the same instance;
+package frame locals in its traceback and chained causes are cleared. Its own
+message and foreign exception details remain unchanged.
 
 | Code | Meaning |
 | --- | --- |
