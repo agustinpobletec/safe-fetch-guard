@@ -2,6 +2,8 @@
 
 Findings from the Phase 6 reviews and from the work after the Phase 6 closure. Severity is the one assigned by the verifier of each finding. Regression tests are searched by name in `packages/ts/test` and `packages/py/tests`.
 
+The abbreviated commit IDs below identify the pre-anonymization history. That history is retained in the owner's private backup; the public branch has rewritten IDs. Current release status and post-rewrite evidence are in [STATE.md](STATE.md#phase-7-privacy-and-release-preflight-2026-12-12).
+
 | Source | What it was | Next round |
 | --- | --- | --- |
 | R1 | First review: four lenses with a refutation pass (28 findings) | R2 |
@@ -108,7 +110,7 @@ Findings from the Phase 6 reviews and from the work after the Phase 6 closure. S
 | CI-03 | low | Reference outcomes differ by `ada` major and parity named no URL | Assert per major and print every mismatch | 8f1f2be | `check-parity` | — | Accepted divergence (CI run 27) | CI review |
 | CI-04 | medium | On Node 22 a hostile signal member broke the request or lost a later abort | Poll the platform state | 2f9a7a8 | `AbortSignal.any reads caller members` | — | Fixed (CI run 27) | CI review |
 | CI-05 | low | A send failure test passed without the injected failure | Valid peer response and call assertion | ef69ac7 | `test_send_failure_is_a_protocol_error` | — | Fixed | CI review |
-| CI-06 | low | Some Python tests and the loopback fixture can hide a missing behaviour (listed in PHASE_6_CLOSURE.md) | Partial: two tests, then strict fixture mode and TLS cause checks | ae3310d, 2258895, 30c8f4b (local) | `test_identity_and_trust_fail_closed` | — | Open | Agent review of the diff |
+| CI-06 | low | Some Python tests and the loopback fixture can hide a missing behaviour (listed in PHASE_6_CLOSURE.md) | Fixed the listed TLS, wire, loopback, adapter and URL assertions; only the simulated OS-blocked connect/send cases remain | `fd485f9` plus prior local fixes | `test_identity_and_trust_fail_closed`, `test_refused_heads_are_not_just_skipped`, `test_client_networking_is_not_used`, `test_ambiguous_trailing_numeric_dots` | — | Open: owner acceptance needed for the remaining low test limitation | Local suite and coverage; hosted CI pending |
 | CI-07 | medium | The new cancellation test passed without the polling backstop | Abort with the request in flight; checked by removing the poll | d5a2267 | `AbortSignal.any reads caller members` | — | Fixed | Not independently reviewed |
 | CI-08 | low | The reworked parity loop would ignore missing reference outcomes | Strict zip | d5a2267 | `check-parity` | — | Fixed | Not independently reviewed |
 
@@ -135,11 +137,13 @@ Findings from the Phase 6 reviews and from the work after the Phase 6 closure. S
 
 | ID | Severity | Finding | Fix | Commit | Regression test | Duplicate of | State | Fix reviewed by |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| PC-01 | high | The `release.yml` publish step passed `release-assets/<name>.tgz`, which npm reads as a GitHub repository instead of the built tarball | Pass the tarball as a `./` path | 1751947, 9841fd6 | `check-docs` | — | Fixed (local, never run; `main` at `4327070` still has the old step) | Agent review of 1751947 |
-| PC-02 | low | An exception outside `Exception`, such as `KeyboardInterrupt`, raised during a Python fetch can keep the input in traceback frames | None yet (owner decision); stated in the Python README | — | — | — | Open | — |
+| PC-01 | high | The `release.yml` publish step passed `release-assets/<name>.tgz`, which npm reads as a GitHub repository instead of the built tarball | Pass the tarball as a `./` path | Pre-anonymization fix is present in the tree at `62a999b` | `check-docs` | — | Fixed on `main`; release workflow not yet run | Agent review of original fix |
+| PC-02 | low | An exception outside `Exception`, such as `KeyboardInterrupt`, raised during a Python fetch can keep the input in traceback frames | Clear package frame locals for the original exception and its cause/context while preserving the exception instance and type | `fd485f9` | `test_base_exceptions_keep_their_type_without_package_url_frames` | — | Fixed locally; hosted CI pending | Full local Python checks; no independent review |
 
-PC-01 was reproduced offline with the npm 11.21.3 argument parser: the bare path is a GitHub repository and the `./` path is a file. The workflow has never run. `check-docs` only requires the `./` path in the workflow text. PC-02 was reproduced offline with a double that raises during the exchange: the frames of `safe_fetch`, `run_fetch` and `_follow` still held the URL.
+PC-01 was reproduced offline with the npm 11.21.3 argument parser: the bare path is a GitHub repository and the `./` path is a file. The workflow has never run. `check-docs` also requires the `./` path in the workflow text. PC-02 was reproduced offline with a `KeyboardInterrupt` during the exchange: the frames of `safe_fetch`, `run_fetch` and `_follow` held the URL. The regression now checks that the same exception instance and its cause keep no package frame locals containing the input.
+
+CI-06 remains open only for `test_connect` and `test_send` in `test_cancellation.py`: the tests simulate a pending non-blocking operation and a selector that never reports readiness. A real stalled TCP connect/send cannot be produced deterministically in an isolated loopback test. The tests assert that the simulated stage was entered and that cancellation is returned. The owner must explicitly accept this limited test-coverage finding before release.
 
 ## Totals
 
-79 entries, of which 8 are marked as duplicates, leaving 71 distinct problems. R1-10 and CI-03 are accepted, fail-closed divergences, and CI-06 and PC-02 are open.
+79 entries, of which 8 are marked as duplicates, leaving 71 distinct problems. R1-10 and CI-03 are accepted, fail-closed divergences. CI-06 remains open for owner acceptance; PC-02 is fixed locally pending hosted CI.

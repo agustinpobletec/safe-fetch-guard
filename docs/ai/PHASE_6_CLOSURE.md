@@ -12,6 +12,8 @@ Exit criterion ([ROADMAP.md](ROADMAP.md)): shared fixtures, package installation
 
 No release workflow (`release.yml`, `release-python.yml`) was exercised by CI run #27 or locally. CodeQL, Dependency Review and Scorecard did not run for this branch.
 
+The abbreviated commit IDs in the historical records below identify the pre-anonymization history and may not resolve on the rewritten public refs. Current post-rewrite status is recorded in the Phase 7 checkpoint and the CI-06 follow-up at the end of this file.
+
 ## Adapters
 
 Both adapters parse the options, call the core `safe_fetch` with them and build the client's response object from the result ([requests](../../packages/py/src/safe_fetch_guard/adapters/requests.py), [httpx](../../packages/py/src/safe_fetch_guard/adapters/httpx.py)). They never dial.
@@ -81,19 +83,23 @@ A second 135-test run also passed and logged a connection reset in a background 
 | Weakness | What can pass unnoticed | State | Affects the criterion |
 | --- | --- | --- | --- |
 | The server-bytes `RESPONSE_PROTOCOL` subcase of the redaction test (`test_redaction.py`) | A server that failed before answering looked like the rejected bytes | Fixed in `2258895`: strict fixture mode | No |
-| Hand-written TLS servers (`test_closure.py`, `test_local_tls.py`) swallow server errors | A server-side failure can hide behind an expected client error. The TLS rejection cases now check the certificate error and the name the server saw | Open | No |
-| Wire rejection tests assert only `RESPONSE_PROTOCOL` | A rejection for another reason, including one raised before the response is read. Without strict mode, also a server that failed before answering | Open | No |
+| Hand-written TLS servers (`test_closure.py`, `test_local_tls.py`) swallow server errors | A server-side failure can hide behind an expected client error. The TLS fixtures now record server errors and allow only the expected TLS alert or peer disconnect for rejection cases | Fixed locally in `fd485f9` | No |
+| Wire rejection tests assert only `RESPONSE_PROTOCOL` | A rejection for another reason, including one raised before the response is read. Without strict mode, also a server that failed before answering | Fixed locally in `fd485f9`: assert the exact refused response head was read by the client | No |
 | Strict fixture mode did not require a complete request head (`http_fixture.py`) | A request cut short by the client was still answered | Fixed in `30c8f4b` | No |
-| The connect and send cancellation tests double the blocking call (`test_cancellation.py`) | Behaviour of a really blocked socket call | Open | No |
-| `loopback_only` raises `AssertionError` inside `run_fetch` (`test_closure.py`) | The off-loopback dial is refused, but the assertion can be translated into a public error | Open | No |
-| The adapter tests double the client's `send` with an `AssertionError` | An unexpected call can be translated into a public error | Open | No |
-| The trailing numeric dots case in `test_url.py` asserts no error code | Any `SafeFetchError` passes | Open | No |
+| The connect and send cancellation tests double the blocking call (`test_cancellation.py`) | Behaviour of a really blocked socket call | Open; the tests enter the simulated pending stage and verify cancellation | No |
+| `loopback_only` raises `AssertionError` inside `run_fetch` (`test_closure.py`) | The off-loopback dial is refused, but the assertion can be translated into a public error | Fixed locally in `fd485f9`: record the attempt and assert after the fetch boundary | No |
+| The adapter tests double the client's `send` with an `AssertionError` | An unexpected call can be translated into a public error | Fixed locally in `fd485f9`: also assert that `send` was not called | No |
+| The trailing numeric dots case in `test_url.py` asserts no error code | Any `SafeFetchError` passes | Fixed locally in `fd485f9`: require `HOST` | No |
 
 None affects the Phase 6 criterion.
 
 The local follow-up `ae3310d` checks that a DNS worker actually fails at `Thread.start`, that the resolver releases its slot, and that no dial occurs. It also records DNS and dial calls for a pre-aborted request.
 
 `test_send` was part of CI-06 and affected an acceptance line of [DESIGN.md](../../DESIGN.md) (cancellation and deadline in each stage). It now asserts that the send was reached, and each stage also runs with the deadline.
+
+## CI-06 follow-up (2026-12-12)
+
+Commit `fd485f9` closes the TLS server-error, consumed wire-head, off-loopback assertion, adapter `send` and trailing numeric-dot rows. The local Python suite passes 136 tests. Only the OS-blocked connect/send coverage remains open: an isolated loopback test has no deterministic way to leave the kernel call pending, so those two cases still inject `BlockingIOError` and selector readiness. This test-only limitation does not affect a Phase 6 or Phase 7 acceptance criterion; release acceptance still needs the owner's explicit decision.
 
 ## Open before other milestones
 
@@ -102,4 +108,4 @@ The owner steps are in [PHASE_7_OWNER_CHECKLIST.md](PHASE_7_OWNER_CHECKLIST.md).
 - **Before the repository is public:** a local user path remains in history from commit `4809595`, and some commits on `origin/main` carry a personal email address.
 - **Local package checks:** wheel installs exercised each adapter at its declared minimum version as recorded in [PHASE_7_ARTIFACTS.md](PHASE_7_ARTIFACTS.md#installation-checks). `check-docs` checks the Python `User-Agent` literal against the package version. Deriving the value from package metadata remains a follow-up.
 - **Before a release:** integrate `1751947` into `main`, then run the release verification on the reviewed commit.
-- **Product, low:** the traceback residual recorded as PC-02.
+- **Product, low (historical):** PC-02 was later fixed in `fd485f9`; hosted CI for that candidate remains pending.

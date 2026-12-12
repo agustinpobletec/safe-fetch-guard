@@ -32,19 +32,41 @@ The Python runs used `--no-index --require-hashes`, then `pip check`, and import
 
 Transitive dependencies of the minimum versions were recent releases (urllib3 2.8.0, httpcore 1.0.9, anyio 4.16.0). Not run: CPython 3.11 and 3.13 to 3.15, Node 22 and 24, Linux and macOS.
 
+## Python 0.1.0 preflight candidate (2026-12-12)
+
+Commit `fd485f9` fixes PC-02 by clearing package locals from `BaseException` traceback frames while preserving the original exception instance. Commit `78231db` updates the Python README and API spec to describe the behavior. On Windows with CPython 3.12.10, Ruff, strict mypy and the 136-test Python suite passed. Coverage was 99.20% of lines and 98.47% of branches. Parity passed for 42 fixtures, 7 options and 17 errors.
+
+The full `python scripts/check-all` gate also passed on this candidate with Node 26.14.0 and npm 11.21.3: context, TypeScript lint/build, both 191-test coverage runs, `npm run verify:pack`, parity and documentation. The TypeScript package tree is unchanged from `62a999b`. A fresh `npm pack` produced the exact saved candidate tarball bytes; its SHA-256 matches the existing verified artifact below. Its CycloneDX SBOM and checksum file were reused and all digests rechecked.
+
+| Reused npm artifact | SHA-256 |
+| --- | --- |
+| `agustinpobletec-safe-fetch-guard-0.1.0.tgz` | `1be2625ceceb36caef9f50e202d2fbdc20b95e31ec7b3a824af15187295a44bd` |
+| `agustinpobletec-safe-fetch-guard-0.1.0.cdx.json` | `2abe4ad43e07f1d506a7e3d80b4b4ea258f05943afd4696bc6bd4d9b4238eff1` |
+
+`scripts/verify-python-pack` built the wheel and sdist with `SOURCE_DATE_EPOCH=1797066406`, checked distribution members against source, and installed each archive offline in a separate clean virtual environment. The isolated checks imported the core API, validated a URL and found both optional adapter modules. Outputs are under `dist/candidate-78231db/python/`.
+
+| Artifact | SHA-256 |
+| --- | --- |
+| `safe_fetch_guard-0.1.0-py3-none-any.whl` | `885e6f02ec5ca0ceeba02d293e9f526fe41a4303bd4df3b5b7b943369fc1ee92` |
+| `safe_fetch_guard-0.1.0.tar.gz` | `f2431bd61c017f457d23e1e4be1ac34bc1d851c97220947e7fb9b8d6f4e2d5c4` |
+| `safe_fetch_guard-0.1.0.cdx.json` | `ca2b464e6af47cc9aac1fa225c79528a149922f0bc9107a86994ce59a65fcdf8` |
+| `SHA256SUMS.txt` | `6608270067d50059ba293bac2de74ec3a2653bca88761c365b1767dec437e4dd` |
+
+The manifest contains the wheel, sdist and SBOM digests and all three were rechecked locally. The release workflow will build from the authorized tag commit and its `SOURCE_DATE_EPOCH`; record the resulting published hashes and attestations after that workflow runs. No Python or npm registry install has occurred yet.
+
 ## Phase 7 criteria
 
 | Criterion ([acceptance](PHASE_7_8_ACCEPTANCE.md)) | State |
 | --- | --- |
-| Phase 6 is on `main` | On `main` at `4327070` by fast-forward; the criterion asks for a merge commit. The CI run on `main` was not observed |
-| Python workflow results are real | Hosted runs recorded for `4327070`; pending for later commits |
+| Phase 6 is on `main` | On sanitized `main` at `62a999b` by owner-authorized fast-forward; CI #45 passed all jobs. New candidate `78231db` still needs approval before integration |
+| Python workflow results are real | Hosted runs #43 and #45 passed at exact `62a999b`; the new candidate awaits CI |
 | Repository is public and protected | Pending, owner |
 | Private vulnerability reporting works | Pending, owner |
 | Conduct reporting contact exists | Pending, owner |
 | Package names are usable | Pending, owner |
 | npm first publication has an approved procedure | Pending, owner; options in the [checklist](PHASE_7_OWNER_CHECKLIST.md#5-npm) |
 | Versions and changelog agree | Local `0.1.0` check passed. Tag verification awaits the authorized release |
-| Artifacts are verified | The local candidate uses the verified archives from `ce9e2a7`. Hosted verification remains pending |
+| Artifacts are verified | npm archive evidence is reused from the unchanged TypeScript package tree; Python wheel and sdist for `78231db` passed fresh local build/install checks. Hosted tag verification remains pending |
 | Release evidence exists | Pending publication |
 | Registry installation works | Pending publication |
 | Announcement and issues are approved | Drafts re-checked against the tree; approval pending, owner |
