@@ -58,8 +58,8 @@ The manifest contains the wheel, sdist and SBOM digests and all three were reche
 
 | Criterion ([acceptance](PHASE_7_8_ACCEPTANCE.md)) | State |
 | --- | --- |
-| Phase 6 is on `main` | On sanitized `main` at `62a999b` by owner-authorized fast-forward; CI #45 passed all jobs. New candidate `78231db` still needs approval before integration |
-| Python workflow results are real | Hosted runs #43 and #45 passed at exact `62a999b`; the new candidate awaits CI |
+| Phase 6 is on `main` | `main` remains at sanitized `62a999b`; candidate `3eb17bb` on `phase-6-integrate` passed CI #58 and awaits owner approval for integration |
+| Python workflow results are real | Hosted runs #43 and #45 passed at exact `62a999b`; CI #58 passed all 11 jobs, including the Python matrix, at exact `3eb17bb` |
 | Repository is public and protected | Pending, owner |
 | Private vulnerability reporting works | Pending, owner |
 | Conduct reporting contact exists | Pending, owner |
