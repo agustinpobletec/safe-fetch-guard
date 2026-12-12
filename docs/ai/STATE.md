@@ -18,7 +18,17 @@ d032e2360f90f3a8abc928d19456ffb230f413c5230251533ed3ff7aced244d9  ./agustinpoble
 1be2625ceceb36caef9f50e202d2fbdc20b95e31ec7b3a824af15187295a44bd  ./agustinpobletec-safe-fetch-guard-0.1.0.tgz
 ```
 
-Pending account setup, publisher configuration and joint publication approval. After publication, verify provenance and attestations and record clean consumer results. Video commands to verify in separate clean environments:
+### Authorized publication runs (2026-12-12)
+
+Both accounts have 2FA. The owner authorized both 0.1.0 publications. Verified GitHub publisher settings and enabled both repository variables. [npm run](https://github.com/agustinpobletec/safe-fetch-guard/actions/runs/49034539959) and [PyPI run](https://github.com/agustinpobletec/safe-fetch-guard/actions/runs/49034327351) passed build verification on the approved commit and reached the protected environment review step. Publication and registry imports remain unverified.
+
+- Verified archive digests and every manifest entry for artifacts 16642725770 and 16642391239. The npm tarball and all Python hashes match the rehearsal. The npm CycloneDX SHA-256 is `359119af545228e5263326419fc04d3f11c04e291bcc996c5746ffcb701f39ed`. Only its serial number and timestamp changed.
+- npm confirmed removal of stage `92c75559-2b4e-4bc0-9b8c-63bec8d302b8`. Its placeholder disappeared too. Restaged the identical bootstrap as `ba2c5609-2749-46ea-afe7-dfa39405fc0b` and verified that npm listed only `0.0.0-stage`. Never approve this stage. Reject it if still pending after verifying 0.1.0.
+- The matching rehearsal tarball imported in clean ESM and CommonJS consumers and the wheel imported under isolated CPython 3.12. These checks used local files.
+
+### Video preparation
+
+After both deployments, verify the [npm package](https://www.npmjs.com/package/@agustinpobletec/safe-fetch-guard/v/0.1.0), [PyPI files](https://pypi.org/project/safe-fetch-guard/0.1.0/#files) and [GitHub release](https://github.com/agustinpobletec/safe-fetch-guard/releases/tag/v0.1.0) before recording. Show the package versions, run the following in separate clean environments, then show npm provenance and both PyPI attestations.
 
 ```sh
 npm install @agustinpobletec/safe-fetch-guard@0.1.0

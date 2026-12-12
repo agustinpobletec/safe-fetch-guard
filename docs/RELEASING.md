@@ -20,9 +20,9 @@ The prepared local bootstrap is `dist/npm-bootstrap/agustinpobletec-safe-fetch-g
 npm stage publish ./dist/npm-bootstrap/agustinpobletec-safe-fetch-guard-0.1.0-bootstrap.0.tgz --tag bootstrap --access public
 ```
 
-This stages only `0.1.0-bootstrap.0`; do not approve it. Record its stage ID, verify that npm created the public `0.0.0-stage` placeholder, then use `npm stage reject <stage-id>` with 2FA to remove the private temporary version and free its version slot. Check the public package and staging list again before configuring trusted publishing. If the placeholder is missing or the stage command reports an ambiguous result, stop and inspect registry state before retrying. npm documents that stage submission does not require a 2FA prompt, while stage approval/rejection requires an interactive 2FA challenge; account 2FA is a prerequisite. The installed CLI must be npm 11.15.0 or later with Node 22.14.0 or later.
+Never approve the temporary version. Record its stage ID and verify the public `0.0.0-stage` marker. Keep the stage pending while configuring Trusted Publishing and publishing the distinct product version. On 2026-12-12, rejecting the only stage before publishing removed the marker and caused the trust setup to return HTTP 404. After verifying the product on npm, check `npm stage list --json` and reject the bootstrap with `npm stage reject <stage-id>` and 2FA if still pending. Recheck the registry and staging list. Inspect both before retrying any ambiguous operation.
 
-After the placeholder exists and the temporary stage is rejected, configure the exact OIDC publisher above. The final `0.1.0` must be published only by the protected GitHub workflow from the reviewed public repository. That direct npm publish uses OIDC and automatically creates npm provenance for a public repository/package. The temporary bootstrap has no Safe Fetch Guard code and is not the product release.
+While the placeholder exists, configure the exact OIDC publisher above. The final `0.1.0` must be published only by the protected GitHub workflow from the reviewed public repository. That direct npm publish uses OIDC and automatically creates npm provenance for a public repository/package. The temporary bootstrap has no Safe Fetch Guard code and is not the product release.
 
 ## Build and publish
 
