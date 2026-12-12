@@ -9,7 +9,8 @@ The order matters: environments must be protected before any publish variable is
 - [x] The owner authorized fast-forwarding the 0.1.0 candidate to `main`. After the privacy rewrite, `origin/main` and `origin/phase-6-integrate` both pointed at `62a999b`; its tree matches the approved `00ac7cc` candidate and includes the fixed npm tarball path. The local phase branch now has the later Python candidate.
 - [x] Hosted CI passed all 11 jobs on exact commit `62a999b` for both [phase-6-integrate, run #43](https://github.com/agustinpobletec/safe-fetch-guard/actions/runs/48951764261) and [main, run #45](https://github.com/agustinpobletec/safe-fetch-guard/actions/runs/48951764481).
 - [x] The owner chose the direct fast-forward deviation. It is no longer a pending decision.
-- [x] CI #58 passed all 11 jobs on exact release-record candidate `3eb17bba67f905bf9e3008b3a784a148424eaa48` on `phase-6-integrate`. It includes the traceback-redaction fix (`fd485f9`), package documentation (`78231db`) and Phase 7 records. Integrating this exact commit into `main` still requires separate approval.
+- [x] CI #59 passed all 11 jobs on exact release-record candidate `d089499c62a895be8d42e3c24cd46d1a602d4492` on `phase-6-integrate`. It includes the traceback-redaction fix (`fd485f9`), package documentation (`78231db`) and Phase 7 records. This run predates the follow-up source fixes recorded below and does not verify the current candidate.
+- [ ] Rebuild and verify Python archives, then push the updated candidate (push is authorized) and wait for CI on its exact SHA before asking approval to integrate that SHA into `main`.
 - [ ] Before release, verify that the selected `main` commit contains the npm file-path fix. The release workflow uses the file at the tag's commit, so a tag on an older commit could still run the old step.
 
 ## 2. Privacy review before changing visibility
@@ -20,6 +21,7 @@ Making the repository public exposes its pushed history and branches. GitHub als
 - [x] Pattern scan of 20 fetched refs: 152 commits, 727 trees, 587 blobs and 1,466 objects. No match for the targeted personal email, local path or credential patterns. Pull request 1's remaining head ref also had no target email/path match.
 - [x] Follow-up scan of CI #43 and #45 logs: 22 jobs and about 1.4 MB scanned, with no targeted email, path or credential matches. GitHub listed zero Actions artifacts.
 - [x] Scanned all 22 job logs from CI #57 and #58 (about 1.4 MB): no target email, Windows user path or known credential-token pattern matched. Both runs had zero Actions artifacts.
+- [x] Scanned all 11 job logs from CI #59 (about 0.7 MB): no target email, Windows user path or known credential-token pattern matched. The run had zero Actions artifacts. New hosted logs for the updated candidate remain pending.
 - [ ] Decide whether the already-scanned history and logs are acceptable for public exposure. The repository remains private until you authorize the visibility change. A scan for specified patterns cannot prove the absence of every secret.
 - [x] The only private-key header found is the intentional loopback TLS test key at `packages/ts/test/certs/loopback.key.pem`, documented as test-only. Review it if a complete secret audit requires different treatment.
 
@@ -93,5 +95,5 @@ No GitHub Actions environments exist yet. On GitHub Free, Pro and Team, [require
 ## Decisions still open
 
 - [ ] Explicitly accept or reject the remaining low CI-06 test-coverage limitation before release. It is limited to the simulated OS-blocked connect/send cancellation cases; details are in [SECURITY_FINDINGS.md](SECURITY_FINDINGS.md) and [PHASE_6_CLOSURE.md](PHASE_6_CLOSURE.md#ci-06-follow-up-2026-12-12).
-- [x] PC-02 has a local fix and regression test in `fd485f9`; hosted CI for the candidate remains pending.
+- [x] PC-02 has a local fix and regression test in `fd485f9`; a later local review found PC-03, a caller-frame retention cycle on successful calls. Its fix has a weak-reference regression test. CI-09 corrects a TLS test assertion skipped by an expected client exception. All three local fixes pass the 137-test suite; new package and hosted CI evidence remain pending.
 - [ ] The optional Python 3.10 CI job passed in runs #43 and #45. The package itself requires Python 3.11 or later; decide whether to keep this non-blocking job for the release workflow.

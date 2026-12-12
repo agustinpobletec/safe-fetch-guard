@@ -90,13 +90,12 @@ def redacted(function: Callable[_P, _R]) -> Callable[_P, _R]:
     """
     @wraps(function)
     def wrapper(*args: _P.args, **kwargs: _P.kwargs) -> _R:
-        active_frame = sys._getframe()
         try:
             return function(*args, **kwargs)
         except SafeFetchError as error:
             code, option = error.code, error._option
         except BaseException as error:
-            _clear_package_frames(error, active_frame)
+            _clear_package_frames(error, sys._getframe())
             raise
         finally:
             # A traceback keeps this frame, so it must not hold the caller's input.

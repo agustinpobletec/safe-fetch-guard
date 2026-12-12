@@ -56,14 +56,14 @@ class LocalTLS(unittest.TestCase):
             finally:
                 worker.join(5)
                 self.assertFalse(worker.is_alive(), "TLS server did not stop")
-        expected_rejection = not trust or hostname == "wrong.example"
-        expected_peer_errors = (ssl.SSLError, ConnectionResetError,
-                                ConnectionAbortedError, BrokenPipeError)
-        if expected_rejection:
-            self.assertEqual(len(server_errors), 1, repr(server_errors))
-            self.assertIsInstance(server_errors[0], expected_peer_errors)
-        else:
-            self.assertEqual(server_errors, [])
+                expected_rejection = not trust or hostname == "wrong.example"
+                expected_peer_errors = (ssl.SSLError, ConnectionResetError,
+                                        ConnectionAbortedError, BrokenPipeError)
+                if expected_rejection:
+                    self.assertEqual(len(server_errors), 1, repr(server_errors))
+                    self.assertIsInstance(server_errors[0], expected_peer_errors)
+                else:
+                    self.assertEqual(server_errors, [])
         return response, names, bytes(received)
 
     def test_dns_identity_and_literal_san(self) -> None:

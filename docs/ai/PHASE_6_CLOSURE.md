@@ -83,7 +83,7 @@ A second 135-test run also passed and logged a connection reset in a background 
 | Weakness | What can pass unnoticed | State | Affects the criterion |
 | --- | --- | --- | --- |
 | The server-bytes `RESPONSE_PROTOCOL` subcase of the redaction test (`test_redaction.py`) | A server that failed before answering looked like the rejected bytes | Fixed in `2258895`: strict fixture mode | No |
-| Hand-written TLS servers (`test_closure.py`, `test_local_tls.py`) swallow server errors | A server-side failure can hide behind an expected client error. The TLS fixtures now record server errors and allow only the expected TLS alert or peer disconnect for rejection cases | Fixed locally in `fd485f9` | No |
+| Hand-written TLS servers (`test_closure.py`, `test_local_tls.py`) swallow server errors | A server-side failure can hide behind an expected client error. The TLS fixtures now record server errors and allow only the expected TLS alert or peer disconnect for rejection cases | Fixed locally in `fd485f9`; `test_local_tls.py` now also asserts in `finally` when the client raises | No |
 | Wire rejection tests assert only `RESPONSE_PROTOCOL` | A rejection for another reason, including one raised before the response is read. Without strict mode, also a server that failed before answering | Fixed locally in `fd485f9`: assert the exact refused response head was read by the client | No |
 | Strict fixture mode did not require a complete request head (`http_fixture.py`) | A request cut short by the client was still answered | Fixed in `30c8f4b` | No |
 | The connect and send cancellation tests double the blocking call (`test_cancellation.py`) | Behaviour of a really blocked socket call | Open; the tests enter the simulated pending stage and verify cancellation | No |
@@ -99,13 +99,15 @@ The local follow-up `ae3310d` checks that a DNS worker actually fails at `Thread
 
 ## CI-06 follow-up (2026-12-12)
 
-Commit `fd485f9` closes the TLS server-error, consumed wire-head, off-loopback assertion, adapter `send` and trailing numeric-dot rows. The local Python suite passes 136 tests. Only the OS-blocked connect/send coverage remains open: an isolated loopback test has no deterministic way to leave the kernel call pending, so those two cases still inject `BlockingIOError` and selector readiness. This test-only limitation does not affect a Phase 6 or Phase 7 acceptance criterion; release acceptance still needs the owner's explicit decision.
+Commit `fd485f9` closes the consumed wire-head, off-loopback assertion, adapter `send` and trailing numeric-dot rows. Its TLS server-error checks were initially placed after a `finally`, which meant an expected client TLS error bypassed them. The local follow-up moves those assertions into `finally` after the worker joins; all 137 Python tests pass. Only the OS-blocked connect/send coverage remains open: an isolated loopback test has no deterministic way to leave the kernel call pending, so those two cases still inject `BlockingIOError` and selector readiness. This test-only limitation does not affect a Phase 6 or Phase 7 acceptance criterion; release acceptance still needs the owner's explicit decision.
+
+The post-CI #59 review also found PC-03: `redacted()` captured its frame on every call, which could form a cycle through `f_back` and retain caller locals until cyclic GC. The local fix captures the frame only while handling `BaseException`; a weak-reference regression test passes with cyclic GC disabled. This package change is awaiting a fresh archive build and hosted CI.
 
 ## Open before other milestones
 
 The owner steps are in [PHASE_7_OWNER_CHECKLIST.md](PHASE_7_OWNER_CHECKLIST.md).
 
-- **Before the repository is public:** a local user path remains in history from commit `4809595`, and some commits on `origin/main` carry a personal email address.
+- **Before the repository is public:** the owner authorized anonymizing the pushed history and retaining the original privately. The targeted scan of 20 fetched refs found no match for the personal email, local path or credential patterns. Repeat the targeted scan after the final release candidate push and include its Actions logs before changing visibility; those scans do not prove that every possible secret is absent.
 - **Local package checks:** wheel installs exercised each adapter at its declared minimum version as recorded in [PHASE_7_ARTIFACTS.md](PHASE_7_ARTIFACTS.md#installation-checks). `check-docs` checks the Python `User-Agent` literal against the package version. Deriving the value from package metadata remains a follow-up.
-- **Before a release:** integrate `1751947` into `main`, then run the release verification on the reviewed commit.
-- **Product, low (historical):** PC-02 was later fixed in `fd485f9`; hosted CI for that candidate remains pending.
+- **Before a release:** integrate the final CI-verified 0.1.0 candidate into `main` after owner approval, then run the release verification on that reviewed commit.
+- **Product, low (historical):** PC-02 was fixed in `fd485f9`. PC-03 was found in post-CI #59 review and is fixed locally; the updated Python package awaits artifact rebuild and hosted CI.

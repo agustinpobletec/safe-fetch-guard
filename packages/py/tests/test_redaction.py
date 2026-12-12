@@ -1,5 +1,6 @@
 """Public errors keep only their code: no raw cause, context or internal frames."""
 
+import gc
 import importlib
 import importlib.abc
 import pickle
@@ -7,6 +8,7 @@ import sys
 import threading
 import traceback
 import unittest
+import weakref
 from unittest.mock import patch
 
 from http_fixture import loopback
@@ -63,6 +65,24 @@ class BrokenClient(importlib.abc.MetaPathFinder):
 
 
 class Redaction(unittest.TestCase):
+    def test_success_releases_caller_locals_without_cyclic_gc(self) -> None:
+        class Marker:
+            pass
+
+        def caller() -> weakref.ReferenceType[Marker]:
+            marker = Marker()
+            validate_url("https://example.com/")
+            return weakref.ref(marker)
+
+        enabled = gc.isenabled()
+        gc.disable()
+        try:
+            marker_ref = caller()
+            self.assertIsNone(marker_ref())
+        finally:
+            if enabled:
+                gc.enable()
+
     def assert_clean(self, error: SafeFetchError, code: str) -> None:
         self.assertEqual(error.code, code)
         self.assertIsNone(error.__cause__)
@@ -105,10 +125,11 @@ class Redaction(unittest.TestCase):
     def test_base_exceptions_keep_their_type_without_package_url_frames(self) -> None:
         url = "https://example.com/private?SECRET"
         failure = KeyboardInterrupt("caller interrupted")
+        original_cause = RuntimeError("internal cause")
 
         def interrupt(*args: object) -> Response:
             try:
-                raise RuntimeError("internal cause")
+                raise original_cause
             except RuntimeError as cause:
                 raise failure from cause
 
@@ -118,6 +139,8 @@ class Redaction(unittest.TestCase):
                 safe_fetch(url)
             except KeyboardInterrupt as error:
                 self.assertIs(error, failure)
+                self.assertIs(error.__cause__, original_cause)
+                self.assertIs(error.__context__, original_cause)
                 frames = package_frames(error)
                 self.assertIn("safe_fetch", [name for name, _ in frames])
                 self.assertIn("run_fetch", [name for name, _ in frames])

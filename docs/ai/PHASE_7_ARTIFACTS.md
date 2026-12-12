@@ -34,6 +34,8 @@ Transitive dependencies of the minimum versions were recent releases (urllib3 2.
 
 ## Python 0.1.0 preflight candidate (2026-12-12)
 
+This historical artifact record used the Python package tree before PC-03 and CI-09 were fixed. The PC-03 fix changes distributed Python code, so the wheel and sdist digests below are superseded and must not be published. The npm archive remains usable because the TypeScript package tree is unchanged.
+
 Commit `fd485f9` fixes PC-02 by clearing package locals from `BaseException` traceback frames while preserving the original exception instance. Commit `78231db` updates the Python README and API spec to describe the behavior. On Windows with CPython 3.12.10, Ruff, strict mypy and the 136-test Python suite passed. Coverage was 99.20% of lines and 98.47% of branches. Parity passed for 42 fixtures, 7 options and 17 errors.
 
 The full `python scripts/check-all` gate also passed on this candidate with Node 26.14.0 and npm 11.21.3: context, TypeScript lint/build, both 191-test coverage runs, `npm run verify:pack`, parity and documentation. The TypeScript package tree is unchanged from `62a999b`. A fresh `npm pack` produced the exact saved candidate tarball bytes; its SHA-256 matches the existing verified artifact below. Its CycloneDX SBOM and checksum file were reused and all digests rechecked.
@@ -54,19 +56,21 @@ The full `python scripts/check-all` gate also passed on this candidate with Node
 
 The manifest contains the wheel, sdist and SBOM digests and all three were rechecked locally. The release workflow will build from the authorized tag commit and its `SOURCE_DATE_EPOCH`; record the resulting published hashes and attestations after that workflow runs. No Python or npm registry install has occurred yet.
 
+The corrected candidate passed Ruff, strict mypy, all 137 Python tests and coverage (99.20% package lines, 98.47% package branches). Its independent Astra Light static review reported no additional finding. Fresh archive hashes, SBOM, checksum manifest and clean archive installations will be recorded after building from the committed source.
+
 ## Phase 7 criteria
 
 | Criterion ([acceptance](PHASE_7_8_ACCEPTANCE.md)) | State |
 | --- | --- |
-| Phase 6 is on `main` | `main` remains at sanitized `62a999b`; candidate `3eb17bb` on `phase-6-integrate` passed CI #58 and awaits owner approval for integration |
-| Python workflow results are real | Hosted runs #43 and #45 passed at exact `62a999b`; CI #58 passed all 11 jobs, including the Python matrix, at exact `3eb17bb` |
+| Phase 6 is on `main` | `main` remains at sanitized `62a999b`; candidate `d089499` passed CI #59 but is superseded by local Python fixes. The corrected candidate awaits push, CI and separate owner approval for integration |
+| Python workflow results are real | Hosted runs #43 and #45 passed at exact `62a999b`; CI #59 passed all 11 jobs, including the Python matrix, at exact `d089499` |
 | Repository is public and protected | Pending, owner |
 | Private vulnerability reporting works | Pending, owner |
 | Conduct reporting contact exists | Pending, owner |
 | Package names are usable | Pending, owner |
 | npm first publication has an approved procedure | Pending, owner; options in the [checklist](PHASE_7_OWNER_CHECKLIST.md#5-npm) |
 | Versions and changelog agree | Local `0.1.0` check passed. Tag verification awaits the authorized release |
-| Artifacts are verified | npm archive evidence is reused from the unchanged TypeScript package tree; Python wheel and sdist for `78231db` passed fresh local build/install checks. Hosted tag verification remains pending |
+| Artifacts are verified | npm archive evidence is reusable from the unchanged TypeScript package tree; Python hashes recorded above are superseded. Rebuild and clean-install the corrected wheel and sdist. Hosted tag verification remains pending |
 | Release evidence exists | Pending publication |
 | Registry installation works | Pending publication |
 | Announcement and issues are approved | Drafts re-checked against the tree; approval pending, owner |
