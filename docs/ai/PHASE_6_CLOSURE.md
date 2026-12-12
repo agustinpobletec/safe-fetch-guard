@@ -101,7 +101,7 @@ The local follow-up `ae3310d` checks that a DNS worker actually fails at `Thread
 
 Commit `fd485f9` closes the consumed wire-head, off-loopback assertion, adapter `send` and trailing numeric-dot rows. Its TLS server-error checks were initially placed after a `finally`, which meant an expected client TLS error bypassed them. The local follow-up moves those assertions into `finally` after the worker joins; all 137 Python tests pass. Only the OS-blocked connect/send coverage remains open: an isolated loopback test has no deterministic way to leave the kernel call pending, so those two cases still inject `BlockingIOError` and selector readiness. This test-only limitation does not affect a Phase 6 or Phase 7 acceptance criterion; release acceptance still needs the owner's explicit decision.
 
-The post-CI #59 review also found PC-03: `redacted()` captured its frame on every call, which could form a cycle through `f_back` and retain caller locals until cyclic GC. The local fix captures the frame only while handling `BaseException`; a weak-reference regression test passes with cyclic GC disabled. This package change is awaiting a fresh archive build and hosted CI.
+The post-CI #59 review also found PC-03: `redacted()` captured its frame on every call, which could form a cycle through `f_back` and retain caller locals until cyclic GC. Commit `b6137aa` captures the frame only while handling `BaseException`; a weak-reference regression test passes with cyclic GC disabled. The wheel and sdist were rebuilt and installed offline in fresh environments; hosted CI is pending.
 
 ## Open before other milestones
 

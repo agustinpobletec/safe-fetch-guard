@@ -56,14 +56,37 @@ The full `python scripts/check-all` gate also passed on this candidate with Node
 
 The manifest contains the wheel, sdist and SBOM digests and all three were rechecked locally. The release workflow will build from the authorized tag commit and its `SOURCE_DATE_EPOCH`; record the resulting published hashes and attestations after that workflow runs. No Python or npm registry install has occurred yet.
 
-The corrected candidate passed Ruff, strict mypy, all 137 Python tests and coverage (99.20% package lines, 98.47% package branches). Its independent Astra Light static review reported no additional finding. Fresh archive hashes, SBOM, checksum manifest and clean archive installations will be recorded after building from the committed source.
+The corrected candidate's local test and artifact evidence is recorded in the following section.
+
+## Corrected Python 0.1.0 candidate (`b6137aa`)
+
+The package source is commit `b6137aa870f2d02ee33030e789cf54c0726cdb5a`. The archives were built with `SOURCE_DATE_EPOCH=1797102109` on Windows with CPython 3.12.10. `scripts/verify-python-pack` checked the archive members against source, installed the wheel and sdist offline in separate fresh virtual environments, and imported `safe_fetch`, `validate_url`, and `SafeFetchError`; it also checked the typing marker, extras metadata, and both optional adapter modules. The manifest below lists the three artifact digests and each entry was rechecked.
+
+| Python artifact | Bytes | SHA-256 |
+| --- | ---: | --- |
+| `safe_fetch_guard-0.1.0-py3-none-any.whl` | 26728 | `b534c8121248113f89157f32917d9fe9b42563381eb949aa42157f92d6ebbb65` |
+| `safe_fetch_guard-0.1.0.tar.gz` | 24332 | `c8ba3731887e4f23220144b772b8eed9aaeeb7ef4c9ab8c2194027509274a8bd` |
+| `safe_fetch_guard-0.1.0.cdx.json` | 2265 | `1d3a7f0eb37f92a8db5dff8c38bf98f7a9af43f05bf9cb57bdb2511bcc17bb06` |
+| `SHA256SUMS.txt` | 313 | `ab0ab799f0a742521110c15fd34201d7ddf325e578fe2668deb3e12ee5079289` |
+
+The CycloneDX SBOM contains the exact wheel and sdist hashes and lists only the optional `requests` and `httpx` dependencies. The distribution has no mandatory runtime dependencies.
+
+A fresh npm pack on the same candidate produced the exact saved TypeScript archive: 32387 bytes with SHA-256 `1be2625ceceb36caef9f50e202d2fbdc20b95e31ec7b3a824af15187295a44bd`. The TypeScript package tree is unchanged, so its previously verified CycloneDX SBOM was reused after rechecking its two-entry checksum manifest.
+
+| npm artifact | SHA-256 |
+| --- | --- |
+| `agustinpobletec-safe-fetch-guard-0.1.0.tgz` | `1be2625ceceb36caef9f50e202d2fbdc20b95e31ec7b3a824af15187295a44bd` |
+| `agustinpobletec-safe-fetch-guard-0.1.0.cdx.json` | `2abe4ad43e07f1d506a7e3d80b4b4ea258f05943afd4696bc6bd4d9b4238eff1` |
+| `SHA256SUMS.txt` | `a2097aa6364b892fe670968d22190273ccc01417cc637841ddd57fe7b612297b` |
+
+These local hashes identify the `b6137aa` source build. The release workflow will build from the eventual approved release tag commit and record its uploaded hashes; its `SOURCE_DATE_EPOCH` may produce different archive hashes if that commit has a different timestamp. Registry installs and hosted release artifacts remain pending.
 
 ## Phase 7 criteria
 
 | Criterion ([acceptance](PHASE_7_8_ACCEPTANCE.md)) | State |
 | --- | --- |
 | Phase 6 is on `main` | `main` remains at sanitized `62a999b`; candidate `d089499` passed CI #59 but is superseded by local Python fixes. The corrected candidate awaits push, CI and separate owner approval for integration |
-| Python workflow results are real | Hosted runs #43 and #45 passed at exact `62a999b`; CI #59 passed all 11 jobs, including the Python matrix, at exact `d089499` |
+| Python workflow results are real | Hosted runs #43 and #45 passed at exact `62a999b`; CI #59 passed all 11 jobs at `d089499`. The corrected source at `b6137aa` passed local packaging but awaits hosted CI |
 | Repository is public and protected | Pending, owner |
 | Private vulnerability reporting works | Pending, owner |
 | Conduct reporting contact exists | Pending, owner |
