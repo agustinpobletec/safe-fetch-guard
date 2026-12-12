@@ -63,7 +63,7 @@ These commits came after the closure. They are local to `phase-6-integrate`: `ma
 | Commit | Change | Register |
 | --- | --- | --- |
 | `230848f` | `check-docs` requires every release version literal to match, including the Python `User-Agent` | — |
-| `2258895` | Python tests fail when a scripted peer or stage is never exercised, in the places listed below | CI-06, still open |
+| `2258895` | Python tests fail when a scripted peer or stage is never exercised, in the places listed below | CI-06, accepted for 0.1.0 |
 | `acc092e` | A missing or failing adapter client no longer leaves the URL or options in the package's traceback frames. An exception outside `Exception` raised during a fetch still can | CL-09 fixed; PC-02 open |
 | `1751947` | The npm publish step of `release.yml` passes the tarball as a local file. The workflow has never run and `main` still has the old step | PC-01 |
 | `30c8f4b` | Strict fixtures require a complete request head; the `Transfer-Encoding` with `Content-Length` case uses a valid chunked body | CI-06 |
@@ -78,7 +78,7 @@ Both subtests failed on the retained package frame locals when the adapter files
 
 A second 135-test run also passed and logged a connection reset in a background thread in the existing `test_local_tls.py` fixture.
 
-## Weak tests that remain (CI-06, open)
+## Weak tests that remain (CI-06, accepted for 0.1.0)
 
 | Weakness | What can pass unnoticed | State | Affects the criterion |
 | --- | --- | --- | --- |
@@ -99,7 +99,7 @@ The local follow-up `ae3310d` checks that a DNS worker actually fails at `Thread
 
 ## CI-06 follow-up (2026-12-12)
 
-Commit `fd485f9` closes the consumed wire-head, off-loopback assertion, adapter `send` and trailing numeric-dot rows. Its TLS server-error checks were initially placed after a `finally`, which meant an expected client TLS error bypassed them. The local follow-up moves those assertions into `finally` after the worker joins; all 137 Python tests pass. Only the OS-blocked connect/send coverage remains open: an isolated loopback test has no deterministic way to leave the kernel call pending, so those two cases still inject `BlockingIOError` and selector readiness. This test-only limitation does not affect a Phase 6 or Phase 7 acceptance criterion; release acceptance still needs the owner's explicit decision.
+Commit `fd485f9` closes the consumed wire-head, off-loopback assertion, adapter `send` and trailing numeric-dot rows. Its TLS server-error checks were initially placed after a `finally`, which meant an expected client TLS error bypassed them. The local follow-up moves those assertions into `finally` after the worker joins; all 137 Python tests pass. Only the OS-blocked connect/send coverage remains open: an isolated loopback test has no deterministic way to leave the kernel call pending, so those two cases still inject `BlockingIOError` and selector readiness. This test-only limitation does not affect a Phase 6 or Phase 7 acceptance criterion; the owner explicitly accepted it for 0.1.0 on 2026-12-12.
 
 The post-CI #59 review also found PC-03: `redacted()` captured its frame on every call, which could form a cycle through `f_back` and retain caller locals until cyclic GC. Commit `b6137aa` captures the frame only while handling `BaseException`; a weak-reference regression test passes with cyclic GC disabled. The wheel and sdist were rebuilt and installed offline in fresh environments; hosted CI is pending.
 

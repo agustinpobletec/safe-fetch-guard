@@ -8,9 +8,9 @@ The current TypeScript package declares Node.js `^22 || ^24 || ^26` in `packages
 
 ## Reporting a vulnerability
 
-When available, report vulnerabilities through GitHub Private Vulnerability Reporting: open the repository's **Security** tab, choose **Advisories**, then select **Report a vulnerability**. Do not report security details in a public issue or pull request.
+[Report a vulnerability privately](https://github.com/agustinpobletec/safe-fetch-guard/security/advisories/new) through GitHub. Do not report security details in a public issue or pull request.
 
-**This channel is not currently active.** The repository is private, and GitHub documents private vulnerability reporting for public repositories. Before inviting external reports, the maintainer must make the repository public and enable the feature in repository settings. No email address or alternate private channel is currently advertised.
+Private vulnerability reporting was enabled on 2026-12-12.
 
 Please include the affected version and runtime, the security impact, and the smallest reproducible example. Prefer isolated, offline tests with synthetic addresses and responses. Do not probe or exploit real services, send requests to third-party infrastructure, or include real credentials.
 

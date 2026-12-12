@@ -4,7 +4,28 @@ Last updated: 2026-12-12
 
 ## Current phase
 
-Phase 7 (release preparation), entered on 2026-12-10. Phases 1–6 are on `main` at sanitized commit `62a999b`. Candidate `d089499c62a895be8d42e3c24cd46d1a602d4492` passed all 11 jobs in [CI #59](https://github.com/agustinpobletec/safe-fetch-guard/actions/runs/49011228929), but a later Astra Light review found a Python frame-retention defect and a TLS test assertion gap. Both are fixed in `b6137aa870f2d02ee33030e789cf54c0726cdb5a`; its local Python artifacts are rebuilt and verified. Evidence commits `02da9156d6225ba29da4be5f05d0ec22382172db`, `c62ea534eadd1695b0a1b87f35c19ebf9c85d151` and `f9b1b3f2c373db741473610a90dac2c526535313` passed all 11 jobs in CI #60, #61 and [CI #62](https://github.com/agustinpobletec/safe-fetch-guard/actions/runs/49015884812), respectively. CI #62 verifies exact SHA `f9b1b3f`, with a clean log scan. Before integration, verify CI and privacy scans against the exact branch SHA selected for approval. Integration remains subject to owner approval. The repository is private and neither registry has a published package. See [the 2026-12-12 release preflight](#phase-7-privacy-and-release-preflight-2026-12-12).
+Phase 7. The [public repository](https://github.com/agustinpobletec/safe-fetch-guard) has main and both annotated tags (v0.1.0 and py-v0.1.0) at `28d603929eee578926eb0d24c9857cdecac7ef35`. [CI #63](https://github.com/agustinpobletec/safe-fetch-guard/actions/runs/49016402102) and [main CI](https://github.com/agustinpobletec/safe-fetch-guard/actions/runs/49018957217) passed 11/11 each. The owner accepted CI-06 for 0.1.0 on 2026-12-12 (simulated pending connect/send). Targeted privacy checks included the main logs and 62 recent run archives. Private vulnerability reporting is enabled. Active rulesets 29382679 and 29382680 prevent main deletion/force pushes and release tag deletion/updates. Both release environments require agustinpobletec review and restrict deployment to matching tags.
+
+### 0.1.0 release rehearsal (2026-12-12)
+
+[Node build](https://github.com/agustinpobletec/safe-fetch-guard/actions/runs/49029957378) and [Python build](https://github.com/agustinpobletec/safe-fetch-guard/actions/runs/49029962698) passed with publication skipped. Verified GitHub archive digests, manifest hashes and CycloneDX package hashes. Recheck against publication runs before recording registry evidence.
+
+```text
+ac5aeffe01785f1b33a7fdbf93e65fb3e82f080b96305ec14b9284d1e24c5f2c  dist/safe_fetch_guard-0.1.0-py3-none-any.whl
+fbfd0d495afc56d8666780476ab2021ce386eed104ce5bf95378997f0c0f7684  dist/safe_fetch_guard-0.1.0.tar.gz
+cbd24a38ca62588e0776904874f3e344735d593c4265d1c2f9f600c9ea6c0377  ./safe_fetch_guard-0.1.0.cdx.json
+d032e2360f90f3a8abc928d19456ffb230f413c5230251533ed3ff7aced244d9  ./agustinpobletec-safe-fetch-guard-0.1.0.cdx.json
+1be2625ceceb36caef9f50e202d2fbdc20b95e31ec7b3a824af15187295a44bd  ./agustinpobletec-safe-fetch-guard-0.1.0.tgz
+```
+
+Pending account setup, publisher configuration and joint publication approval. After publication, verify provenance and attestations and record clean consumer results. Video commands to verify in separate clean environments:
+
+```sh
+npm install @agustinpobletec/safe-fetch-guard@0.1.0
+node --input-type=module -e "import {safeFetch,validateUrl,SafeFetchError} from '@agustinpobletec/safe-fetch-guard'; console.log(typeof safeFetch,typeof validateUrl,SafeFetchError.name)"
+python -m pip install safe-fetch-guard==0.1.0
+python -c "from safe_fetch_guard import safe_fetch, validate_url, SafeFetchError; print(safe_fetch, validate_url, SafeFetchError)"
+```
 
 ## Completed tasks
 
