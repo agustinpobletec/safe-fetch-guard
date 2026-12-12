@@ -1,19 +1,17 @@
 # safe-fetch-guard for Python
 
-Version 0.1.0 is under development and unpublished. The distribution name is
-`safe-fetch-guard`. The core requires CPython 3.11 or later and uses only the
-standard library. Install a verified locally built wheel:
+The core requires CPython 3.11 or later and uses only the standard library.
+Install the `safe-fetch-guard` distribution from PyPI:
 
 ```sh
-python -m pip install --no-deps path/to/safe_fetch_guard-0.1.0-py3-none-any.whl
+python -m pip install safe-fetch-guard
 ```
 
-The optional adapters need their client library. Leave `--no-deps` off so pip
-can install it, and quote the argument:
+Install the corresponding extra to include the optional adapter's client library:
 
 ```sh
-python -m pip install "path/to/safe_fetch_guard-0.1.0-py3-none-any.whl[requests]"
-python -m pip install "path/to/safe_fetch_guard-0.1.0-py3-none-any.whl[httpx]"
+python -m pip install "safe-fetch-guard[requests]"
+python -m pip install "safe-fetch-guard[httpx]"
 ```
 
 ## Interface

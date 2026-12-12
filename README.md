@@ -1,10 +1,8 @@
 # safe-fetch-guard
 
-`safe-fetch-guard` is a defensive TypeScript library for services that fetch URLs supplied by users. It offers pure URL validation and a guarded HTTP fetch that checks destinations, pins approved IP addresses, revalidates redirects, and bounds response time and size. The package is not yet published; the selected npm name is [`@agustinpobletec/safe-fetch-guard`](packages/ts/package.json).
+`safe-fetch-guard` is a defensive TypeScript library for services that fetch URLs supplied by users. It offers pure URL validation and a guarded HTTP fetch that checks destinations, pins approved IP addresses, revalidates redirects, and bounds response time and size.
 
 ## Install
-
-After publication:
 
 ```sh
 npm install @agustinpobletec/safe-fetch-guard
@@ -116,7 +114,7 @@ Use it when an application must fetch a user-controlled URL and needs a small No
 
 ## Project status
 
-Version 0.1.0 is not published. This is a pre-1.0 project, so public APIs and policy defaults may change. The TypeScript package is the reference implementation. The Python parity package under [`packages/py`](packages/py/README.md) targets CPython 3.11+ with optional `requests` and `httpx` adapters; it is also unpublished, and its README lists known differences from the reference.
+This is a pre-1.0 project, so public APIs and policy defaults may change. The TypeScript package is the reference implementation. The [Python parity package](packages/py/README.md) targets CPython 3.11+ with optional `requests` and `httpx` adapters. Its README lists known differences from the reference.
 
 - [FAQ](docs/FAQ.md)
 - [Security model](docs/SECURITY_MODEL.md)

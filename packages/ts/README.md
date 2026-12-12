@@ -1,10 +1,8 @@
 # @agustinpobletec/safe-fetch-guard
 
-A defensive Node.js library for applications that fetch URLs supplied by users. It provides pure URL validation and guarded HTTP fetching with destination checks, approved-IP connection pinning, per-hop redirect validation, and response bounds. The package is not yet published.
+A defensive Node.js library for applications that fetch URLs supplied by users. It provides pure URL validation and guarded HTTP fetching with destination checks, approved-IP connection pinning, per-hop redirect validation, and response bounds.
 
 ## Install
-
-After publication:
 
 ```sh
 npm install @agustinpobletec/safe-fetch-guard
@@ -112,7 +110,7 @@ Use it when an application must fetch a user-controlled URL and needs a Node.js 
 
 ## Project status
 
-Version 0.1.0 is not published. This pre-1.0 API and its policy defaults may change. The Python port lives in the same repository, is also unpublished and is not included in this package.
+This pre-1.0 API and its policy defaults may change. The [Python port](https://github.com/agustinpobletec/safe-fetch-guard/tree/main/packages/py) is a separate distribution.
 
 - [FAQ](https://github.com/agustinpobletec/safe-fetch-guard/blob/main/docs/FAQ.md)
 - [Security policy](https://github.com/agustinpobletec/safe-fetch-guard/blob/main/SECURITY.md)
