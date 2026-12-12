@@ -9,7 +9,7 @@ The order matters: environments must be protected before any publish variable is
 - [x] The owner authorized fast-forwarding the 0.1.0 candidate to `main`. After the privacy rewrite, `origin/main` and `origin/phase-6-integrate` both pointed at `62a999b`; its tree matches the approved `00ac7cc` candidate and includes the fixed npm tarball path. The local phase branch now has the later Python candidate.
 - [x] Hosted CI passed all 11 jobs on exact commit `62a999b` for both [phase-6-integrate, run #43](https://github.com/agustinpobletec/safe-fetch-guard/actions/runs/48951764261) and [main, run #45](https://github.com/agustinpobletec/safe-fetch-guard/actions/runs/48951764481).
 - [x] The owner chose the direct fast-forward deviation. It is no longer a pending decision.
-- [ ] The Python traceback-redaction fix (`fd485f9`), package documentation (`78231db`) and Phase 7 release-record updates still need a CI run. Push to `phase-6-integrate` is authorized; integrating the exact CI-verified candidate into `main` requires separate approval.
+- [x] CI #57 passed all 11 jobs on exact code candidate `9ccc9a49a3022850f71ecf7ef7a9d8bc8ebb8d77` on `phase-6-integrate`. It includes the traceback-redaction fix (`fd485f9`), package documentation (`78231db`) and release records. Integrating the final exact CI-verified head into `main` still requires separate approval.
 - [ ] Before release, verify that the selected `main` commit contains the npm file-path fix. The release workflow uses the file at the tag's commit, so a tag on an older commit could still run the old step.
 
 ## 2. Privacy review before changing visibility

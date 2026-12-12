@@ -4,7 +4,7 @@ Last updated: 2026-12-12
 
 ## Current phase
 
-Phase 7 (release preparation), entered on 2026-12-10. Phases 1–6 are on `main` at sanitized commit `62a999b`. The local 0.1.0 candidate at `78231db` includes a Python traceback-redaction fix and updated package documentation; hosted CI and integration of this candidate remain pending. The repository is private and neither registry has a published package. See [the 2026-12-12 release preflight](#phase-7-privacy-and-release-preflight-2026-12-12).
+Phase 7 (release preparation), entered on 2026-12-10. Phases 1–6 are on `main` at sanitized commit `62a999b`. The 0.1.0 candidate at `9ccc9a4` includes the Python traceback-redaction fix and Phase 7 release records; [CI #57](https://github.com/agustinpobletec/safe-fetch-guard/actions/runs/48958845616) passed all 11 jobs on that exact push SHA. Integration of a final CI-verified candidate remains subject to owner approval. The repository is private and neither registry has a published package. See [the 2026-12-12 release preflight](#phase-7-privacy-and-release-preflight-2026-12-12).
 
 ## Completed tasks
 
@@ -396,4 +396,9 @@ Phase 5 merged into main in commit 0ea6ee13d2b4dbb0c5b3fd3a3049fb17ba95ebe2. [Ma
 - **Open findings.** PC-02 is fixed locally and awaits hosted CI. CI-06 is open only for the low test-coverage limitation in the simulated pending `connect`/`send` cancellation cases; owner acceptance is required before release. Other listed test weaknesses have local regressions in `fd485f9`. See [SECURITY_FINDINGS.md](SECURITY_FINDINGS.md) and [the Phase 6 follow-up](PHASE_6_CLOSURE.md#ci-06-follow-up-2026-12-12).
 - **Security code review.** Reviewed the Python traceback cleanup, regression test, adapter/TLS/loopback assertions and updated public error documentation without editing during review. No additional actionable security finding was identified. Cross-platform hosted CI remains pending; the simulated OS-blocked cancellation coverage is the remaining gap above.
 - **Final local gate.** On 2026-12-12, `python scripts/check-all` passed on the candidate: context for 36 files, TypeScript lint/build, two coverage-gated runs of 191 tests, `npm run verify:pack`, parity, and documentation for 55 Markdown files and two executable snippets. Python Ruff, strict mypy, 136 unit tests, coverage thresholds, parity and the fresh wheel/sdist checks are recorded above.
-- **Next authorized work.** Push the release-record candidate on `phase-6-integrate` to origin (authorized), verify hosted CI against the exact pushed SHA, and resolve any failures. Ask the owner separately before integrating the final commit to `main`, making the repository public, accepting CI-06, creating/pushing tags, enabling publication or publishing either registry package.
+- **Next authorized work.** Verify hosted CI against the exact release-record commit on `phase-6-integrate` after recording this candidate result; resolve any failures. Ask the owner separately before integrating the final commit to `main`, making the repository public, accepting CI-06, creating/pushing tags, enabling publication or publishing either registry package.
+
+### Candidate CI confirmation (2026-12-12)
+
+- [CI #57](https://github.com/agustinpobletec/safe-fetch-guard/actions/runs/48958845616) completed successfully with 11/11 jobs on exact SHA `9ccc9a49a3022850f71ecf7ef7a9d8bc8ebb8d77`, branch `phase-6-integrate`, event `push`. GitHub's run record confirms the SHA, branch, event and successful conclusion.
+- The candidate's package contents are unchanged from the locally verified artifacts built from `78231db`; the subsequent State update records CI evidence only. The latest pushed head still needs its own CI check before integration approval.
