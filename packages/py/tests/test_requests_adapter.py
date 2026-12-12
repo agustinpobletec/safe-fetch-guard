@@ -57,5 +57,6 @@ class RequestsAdapterTests(unittest.TestCase):
     def test_client_networking_is_not_used(self) -> None:
         guarded = Response(200, "OK", (), b"ok")
         with patch("safe_fetch_guard.adapters.requests.safe_fetch", return_value=guarded), \
-                patch("requests.Session.send", side_effect=AssertionError("client dialed")):
+                patch("requests.Session.send", side_effect=AssertionError("client dialed")) as send:
             self.assertEqual(safe_fetch_requests("https://example.com/").content, b"ok")
+            send.assert_not_called()

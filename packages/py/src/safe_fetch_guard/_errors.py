@@ -1,5 +1,7 @@
 from collections.abc import Callable
 from functools import wraps
+import sys
+import traceback
 from typing import Literal, ParamSpec, TypeVar
 
 ErrorCode = Literal[
@@ -59,6 +61,27 @@ _P = ParamSpec("_P")
 _R = TypeVar("_R")
 
 
+def _clear_package_frames(error: BaseException, active_frame: object) -> None:
+    """Clear package locals from an exception that must keep its original type."""
+    pending: list[BaseException | None] = [error]
+    seen: set[int] = set()
+    while pending:
+        current = pending.pop()
+        if current is None or id(current) in seen:
+            continue
+        seen.add(id(current))
+        for frame, _ in traceback.walk_tb(current.__traceback__):
+            if (frame is active_frame
+                    or frame.f_globals.get("__name__", "").split(".")[0] != "safe_fetch_guard"):
+                continue
+            try:
+                frame.clear()
+            except RuntimeError:
+                # An outer redacted boundary will revisit active caller frames.
+                pass
+        pending.extend((current.__cause__, current.__context__))
+
+
 def redacted(function: Callable[_P, _R]) -> Callable[_P, _R]:
     """Raise a fresh error from a public entry point, carrying only its code.
 
@@ -67,10 +90,14 @@ def redacted(function: Callable[_P, _R]) -> Callable[_P, _R]:
     """
     @wraps(function)
     def wrapper(*args: _P.args, **kwargs: _P.kwargs) -> _R:
+        active_frame = sys._getframe()
         try:
             return function(*args, **kwargs)
         except SafeFetchError as error:
             code, option = error.code, error._option
+        except BaseException as error:
+            _clear_package_frames(error, active_frame)
+            raise
         finally:
             # A traceback keeps this frame, so it must not hold the caller's input.
             del args, kwargs

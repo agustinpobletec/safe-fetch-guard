@@ -65,5 +65,6 @@ class HttpxAdapterTests(unittest.TestCase):
     def test_client_networking_is_not_used(self) -> None:
         guarded = Response(200, "OK", (), b"ok")
         with patch("safe_fetch_guard.adapters.httpx.safe_fetch", return_value=guarded), \
-                patch("httpx.Client.send", side_effect=AssertionError("client dialed")):
+                patch("httpx.Client.send", side_effect=AssertionError("client dialed")) as send:
             self.assertEqual(safe_fetch_httpx("https://example.com/").content, b"ok")
+            send.assert_not_called()

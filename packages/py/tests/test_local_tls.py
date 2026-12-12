@@ -24,6 +24,7 @@ class LocalTLS(unittest.TestCase):
         server_context.set_servername_callback(lambda sock, name, ctx: names.append(name))
         client_context = ssl.create_default_context(cafile=str(CERTS / "loopback.crt") if trust else None)
         received = bytearray()
+        server_errors: list[BaseException] = []
         with socket.socket() as listener:
             listener.bind(("127.0.0.1", 0))
             listener.listen()
@@ -31,10 +32,10 @@ class LocalTLS(unittest.TestCase):
             port = listener.getsockname()[1]
 
             def serve() -> None:
-                conn, _ = listener.accept()
-                with conn:
-                    conn.settimeout(3)
-                    try:
+                try:
+                    conn, _ = listener.accept()
+                    with conn:
+                        conn.settimeout(3)
                         with server_context.wrap_socket(conn, server_side=True) as secured:
                             while b"\r\n\r\n" not in received:
                                 data = secured.recv(4096)
@@ -42,8 +43,8 @@ class LocalTLS(unittest.TestCase):
                                     return
                                 received.extend(data)
                             secured.sendall(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok")
-                    except ssl.SSLError:
-                        return
+                except BaseException as error:
+                    server_errors.append(error)
 
             worker = threading.Thread(target=serve, daemon=True)
             worker.start()
@@ -54,6 +55,15 @@ class LocalTLS(unittest.TestCase):
                     response = request_peer(target, "127.0.0.1", snapshot_options({}), lambda: 3.0)
             finally:
                 worker.join(5)
+                self.assertFalse(worker.is_alive(), "TLS server did not stop")
+        expected_rejection = not trust or hostname == "wrong.example"
+        expected_peer_errors = (ssl.SSLError, ConnectionResetError,
+                                ConnectionAbortedError, BrokenPipeError)
+        if expected_rejection:
+            self.assertEqual(len(server_errors), 1, repr(server_errors))
+            self.assertIsInstance(server_errors[0], expected_peer_errors)
+        else:
+            self.assertEqual(server_errors, [])
         return response, names, bytes(received)
 
     def test_dns_identity_and_literal_san(self) -> None:

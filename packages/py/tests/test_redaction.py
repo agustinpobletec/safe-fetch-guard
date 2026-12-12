@@ -102,6 +102,31 @@ class Redaction(unittest.TestCase):
             with self.subTest(request=request.__name__):
                 self.check(code, lambda: run_fetch("https://example.com/", {}, lookup, request))
 
+    def test_base_exceptions_keep_their_type_without_package_url_frames(self) -> None:
+        url = "https://example.com/private?SECRET"
+        failure = KeyboardInterrupt("caller interrupted")
+
+        def interrupt(*args: object) -> Response:
+            try:
+                raise RuntimeError("internal cause")
+            except RuntimeError as cause:
+                raise failure from cause
+
+        with patch("safe_fetch_guard._fetch.native_lookup", lookup), \
+                patch("safe_fetch_guard._transport.request_peer", side_effect=interrupt):
+            try:
+                safe_fetch(url)
+            except KeyboardInterrupt as error:
+                self.assertIs(error, failure)
+                frames = package_frames(error)
+                self.assertIn("safe_fetch", [name for name, _ in frames])
+                self.assertIn("run_fetch", [name for name, _ in frames])
+                self.assertIn("_follow", [name for name, _ in frames])
+                self.assertEqual([name for name, held in frames if "SECRET" in held], [])
+                self.assertNotIn("SECRET", "".join(traceback.format_exception(error)))
+            else:
+                self.fail("the interrupt was not propagated")
+
     def test_cancellation_while_handling_a_raw_error(self) -> None:
         signal = threading.Event()
 

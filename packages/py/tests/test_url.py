@@ -23,8 +23,9 @@ class UrlTests(unittest.TestCase):
         self.assertEqual(error.exception.code, "INVALID_POLICY")
 
     def test_ambiguous_trailing_numeric_dots(self) -> None:
-        with self.assertRaises(SafeFetchError):
+        with self.assertRaises(SafeFetchError) as caught:
             validate_url("https://8.8.8.8../")
+        self.assertEqual(caught.exception.code, "HOST")
 
     def test_invalid_policy_shapes(self) -> None:
         for policy in (

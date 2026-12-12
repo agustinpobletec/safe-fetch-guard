@@ -61,22 +61,27 @@ class Network:
         raise OSError("name resolution inside the transport")
 
 
-def loopback_only(sock: socket.socket, address: tuple[str, int]) -> None:
-    """Keeps a regression that dials around the replaced seam off the network."""
-    if not address[0].startswith("127."):
-        raise AssertionError(f"non-loopback connect to {address[0]}")
-    REAL_SOCKET_CONNECT(sock, address)
-
-
 @contextmanager
 def routed(port: int, **answers: str) -> Iterator[Network]:
     network = Network(port, {f"{name}.example": address for name, address in answers.items()})
+    escaped: list[tuple[str, int]] = []
+
+    def loopback_only(sock: socket.socket, address: tuple[str, int]) -> None:
+        if not address[0].startswith("127."):
+            escaped.append(address)
+            raise AssertionError(f"non-loopback connect to {address[0]}")
+        REAL_SOCKET_CONNECT(sock, address)
+
     with patch("safe_fetch_guard._fetch.native_lookup", network.lookup), \
             patch("safe_fetch_guard._transport._connect", network.connect), \
             patch("socket.socket.connect", loopback_only), \
             patch("socket.getaddrinfo", network.resolve), \
             patch("socket.gethostbyname", network.resolve):
-        yield network
+        try:
+            yield network
+        finally:
+            if escaped:
+                raise AssertionError(f"off-loopback connect attempted: {escaped!r}")
 
 
 class EntryPoints(unittest.TestCase):
@@ -198,19 +203,17 @@ class EntryPointsTLS(unittest.TestCase):
         server_context.set_servername_callback(lambda sock, name, ctx: names.append(name))
         client_context = ssl.create_default_context(
             cafile=str(CERTS / "loopback.crt") if trust else None)
+        server_errors: list[BaseException] = []
 
         def respond(connection: socket.socket) -> None:
-            try:
-                with server_context.wrap_socket(connection, server_side=True) as secured:
-                    received = bytearray()
-                    while b"\r\n\r\n" not in received:
-                        chunk = secured.recv(4096)
-                        if not chunk:
-                            return
-                        received.extend(chunk)
-                    secured.sendall(OK)
-            except OSError:
-                return
+            with server_context.wrap_socket(connection, server_side=True) as secured:
+                received = bytearray()
+                while b"\r\n\r\n" not in received:
+                    chunk = secured.recv(4096)
+                    if not chunk:
+                        return
+                    received.extend(chunk)
+                secured.sendall(OK)
 
         def request_peer(*arguments: object) -> object:
             try:
@@ -226,10 +229,13 @@ class EntryPointsTLS(unittest.TestCase):
         listener.settimeout(5)
 
         def serve() -> None:
-            connection, _ = listener.accept()
-            with connection:
-                connection.settimeout(3)
-                respond(connection)
+            try:
+                connection, _ = listener.accept()
+                with connection:
+                    connection.settimeout(3)
+                    respond(connection)
+            except BaseException as error:
+                server_errors.append(error)
 
         worker = threading.Thread(target=serve, daemon=True)
         worker.start()
@@ -249,6 +255,15 @@ class EntryPointsTLS(unittest.TestCase):
         finally:
             worker.join(5)
             listener.close()
+            self.assertFalse(worker.is_alive(), "TLS server did not stop")
+            expected_rejection = not trust or url.split("/")[2] != "fixture.example"
+            expected_peer_errors = (ssl.SSLError, ConnectionResetError,
+                                    ConnectionAbortedError, BrokenPipeError)
+            if expected_rejection:
+                self.assertEqual(len(server_errors), 1, repr(server_errors))
+                self.assertIsInstance(server_errors[0], expected_peer_errors)
+            else:
+                self.assertEqual(server_errors, [])
 
     def test_identity_and_trust_hold_through_every_entry_point(self) -> None:
         for name, entry in ENTRY_POINTS:
@@ -279,11 +294,29 @@ class CoreBoundaries(unittest.TestCase):
         chunked = (b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\nContent-Length: 2\r\n\r\n"
                    b"2\r\nok\r\n0\r\n\r\n")
         for wire in (b"HTTP/1.1 101 S\r\n\r\n" + OK, chunked):
+            received = bytearray()
             with self.subTest(wire=wire[:20]), loopback([wire], strict=True) as port, \
                     routed(port, a=PUBLIC):
-                with self.assertRaises(SafeFetchError) as caught:
-                    safe_fetch("http://a.example/")
+                real_recv = socket.socket.recv
+
+                def capture(sock: socket.socket, size: int, *args: object,
+                            **kwargs: object) -> bytes:
+                    data = real_recv(sock, size, *args, **kwargs)  # type: ignore[arg-type]
+                    try:
+                        peer_port = sock.getpeername()[1]
+                        local_port = sock.getsockname()[1]
+                    except OSError:
+                        return data
+                    if peer_port == port and local_port != port:
+                        received.extend(data)
+                    return data
+
+                with patch("socket.socket.recv", new=capture):
+                    with self.assertRaises(SafeFetchError) as caught:
+                        safe_fetch("http://a.example/")
                 self.assertEqual(caught.exception.code, "RESPONSE_PROTOCOL")
+                rejected_head = wire.split(b"\r\n\r\n", 1)[0] + b"\r\n\r\n"
+                self.assertIn(rejected_head, received)
 
     def test_hop_by_hop_headers_are_removed(self) -> None:
         names = ("connection", "keep-alive", "proxy-authenticate", "proxy-authorization", "te",
