@@ -1,16 +1,63 @@
 # safe-fetch-guard
 
-`safe-fetch-guard` is a defensive TypeScript library for services that fetch URLs supplied by users. It offers pure URL validation and a guarded HTTP fetch that checks destinations, pins approved IP addresses, revalidates redirects, and bounds response time and size.
+Safe Fetch Guard helps Node.js and Python services reduce server-side request forgery (SSRF) risk when fetching user-supplied URLs. It checks destinations, pins approved IP addresses, revalidates redirects and limits response time and size.
 
-## Install
+## Install and try 0.1.0 in under 10 minutes
+
+Choose either runtime or compare both. Start each block in its own empty folder. You need internet access to install the package. The demo itself makes no DNS lookups or HTTP requests. No clone, API key or running server is needed.
+
+### Node.js · npm
+
+Use Node.js 22, 24 or 26 with npm. Paste the whole block into PowerShell or Bash. This uses the same validation step as the [Express example](docs/examples/src/express.mjs).
 
 ```sh
-npm install @agustinpobletec/safe-fetch-guard
+npm init -y
+npm install @agustinpobletec/safe-fetch-guard@0.1.0
+node --input-type=module -e "
+import { validateUrl, SafeFetchError } from '@agustinpobletec/safe-fetch-guard';
+console.log('OK', validateUrl('https://example.org/').href);
+try {
+  validateUrl('https://127.0.0.1/');
+  throw new Error('Expected loopback rejection');
+} catch (err) {
+  if (!(err instanceof SafeFetchError)) throw err;
+  console.log('BLOCKED', err.code);
+}"
 ```
 
-Requires Node.js 22, 24, or 26. The package is version 0.x; its API may change before 1.0. The supported runtime range comes from [package metadata](packages/ts/package.json) and is exercised by the [CI matrix](.github/workflows/ci.yml).
+### Python · PyPI
 
-## Quick example
+Use CPython 3.11+ with pip and venv. This adapts the [Python example](packages/py/README.md) and runs inside a new virtual environment without activation. The commands below use PowerShell on Windows. On macOS or Linux, use `python3` for the first command and replace both instances of `.venv/Scripts/python` with `.venv/bin/python`.
+
+```sh
+python -m venv .venv
+.venv/Scripts/python -m pip install safe-fetch-guard==0.1.0
+.venv/Scripts/python -c "
+from safe_fetch_guard import validate_url, SafeFetchError
+print('OK', validate_url('https://example.org/').href)
+try:
+    validate_url('https://127.0.0.1/')
+except SafeFetchError as err:
+    print('BLOCKED', err.code)
+else:
+    raise RuntimeError('Expected loopback rejection')
+"
+```
+
+### Expected output for both
+
+Look for these two lines after the installation messages:
+
+```text
+OK https://example.org/
+BLOCKED ADDRESS
+```
+
+The example URL passes the local policy. The second URL points back to the machine running the code, so the validator raises `SafeFetchError` with code `ADDRESS`. A hostname that passes this check can still resolve to a restricted address. Use `safeFetch` or `safe_fetch` for the actual request so DNS answers and redirects are checked too.
+
+[Short video script and three feedback questions](docs/community/DEMO.md)
+
+## Making a request in Node.js
 
 This short example illustrates the API; CI does not execute it because it would make an outbound request. For framework examples, see the [integration guide](docs/INTEGRATIONS.md).
 

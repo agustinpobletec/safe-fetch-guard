@@ -2,6 +2,10 @@
 
 Last updated: 2026-12-13
 
+## Developer demo verification (2026-12-13)
+
+The [README walkthrough](../../README.md#install-and-try-010-in-under-10-minutes) and [45-second script with feedback questions](../community/DEMO.md) use 0.1.0 from the public registries. On Windows PowerShell, each block ran in a separate new temporary directory outside the checkout. Node.js 26.14.0 with npm 11.21.3 used an empty cache (about 7 seconds). CPython 3.12.10 used a new venv with pip caching disabled (about 19 seconds). These times include setup and execution, excluding runtime installation and reading time. Both printed `OK https://example.org/` and `BLOCKED ADDRESS`. The validators performed no fetch. The README blocks matched the executed commands exactly. No owner access was needed.
+
 ## Current phase
 
 Phase 7. The [public repository](https://github.com/agustinpobletec/safe-fetch-guard) has main and both annotated tags (v0.1.0 and py-v0.1.0) at `28d603929eee578926eb0d24c9857cdecac7ef35`. [CI #63](https://github.com/agustinpobletec/safe-fetch-guard/actions/runs/49016402102) and [main CI](https://github.com/agustinpobletec/safe-fetch-guard/actions/runs/49018957217) passed 11/11 each. The owner accepted CI-06 for 0.1.0 on 2026-12-12 (simulated pending connect/send). Targeted privacy checks included the main logs and 62 recent run archives. Private vulnerability reporting is enabled. Active rulesets 29382679 and 29382680 prevent main deletion/force pushes and release tag deletion/updates. Both release environments require agustinpobletec review and restrict deployment to matching tags.
