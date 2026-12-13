@@ -1,6 +1,6 @@
 # Project state
 
-Last updated: 2026-12-12
+Last updated: 2026-12-13
 
 ## Current phase
 
@@ -20,18 +20,28 @@ d032e2360f90f3a8abc928d19456ffb230f413c5230251533ed3ff7aced244d9  ./agustinpoble
 
 ### Authorized publication runs (2026-12-12)
 
-Both accounts have 2FA. The owner authorized both 0.1.0 publications. Verified GitHub publisher settings and enabled both repository variables. [npm run](https://github.com/agustinpobletec/safe-fetch-guard/actions/runs/49034539959) and [PyPI run](https://github.com/agustinpobletec/safe-fetch-guard/actions/runs/49034327351) passed build verification on the approved commit and reached the protected environment review step. Publication and registry imports remain unverified.
+Both accounts have 2FA. The owner authorized both 0.1.0 publications. Verified GitHub publisher settings and enabled both repository variables. [npm run](https://github.com/agustinpobletec/safe-fetch-guard/actions/runs/49034539959) and [PyPI run](https://github.com/agustinpobletec/safe-fetch-guard/actions/runs/49034327351) both succeeded on 2026-12-13 after environment review. The [GitHub release](https://github.com/agustinpobletec/safe-fetch-guard/releases/tag/v0.1.0) contains the npm archive, CycloneDX file and checksum manifest.
+
+- [PyPI 0.1.0](https://pypi.org/project/safe-fetch-guard/0.1.0/) installed with pip from the public index in a new CPython 3.12 virtual environment with the cache disabled. Isolated imports of safe_fetch, validate_url and SafeFetchError passed. Both registry digests match the verified build. The [wheel](https://pypi.org/integrity/safe-fetch-guard/0.1.0/safe_fetch_guard-0.1.0-py3-none-any.whl/provenance) and [sdist](https://pypi.org/integrity/safe-fetch-guard/0.1.0/safe_fetch_guard-0.1.0.tar.gz/provenance) attestations verified with pypi-attestations against this repository. Both identify release-python.yml, py-v0.1.0 and pypi-release.
+
+```sh
+pypi-attestations verify pypi --repository https://github.com/agustinpobletec/safe-fetch-guard pypi:safe_fetch_guard-0.1.0-py3-none-any.whl
+pypi-attestations verify pypi --repository https://github.com/agustinpobletec/safe-fetch-guard pypi:safe_fetch_guard-0.1.0.tar.gz
+```
 
 - Verified archive digests and every manifest entry for artifacts 16642725770 and 16642391239. The npm tarball and all Python hashes match the rehearsal. The npm CycloneDX SHA-256 is `359119af545228e5263326419fc04d3f11c04e291bcc996c5746ffcb701f39ed`. Only its serial number and timestamp changed.
-- npm confirmed removal of stage `92c75559-2b4e-4bc0-9b8c-63bec8d302b8`. Its placeholder disappeared too. Restaged the identical bootstrap as `ba2c5609-2749-46ea-afe7-dfa39405fc0b` and verified that npm listed only `0.0.0-stage`. Never approve this stage. Reject it if still pending after verifying 0.1.0.
-- The matching rehearsal tarball imported in clean ESM and CommonJS consumers and the wheel imported under isolated CPython 3.12. These checks used local files.
+- npm confirmed rejection of both temporary stages (`92c75559-2b4e-4bc0-9b8c-63bec8d302b8` and `ba2c5609-2749-46ea-afe7-dfa39405fc0b`). The first removal also removed the placeholder. After the second rejection the stage list was empty, and the public registry listed `0.0.0-stage` and `0.1.0` with latest set to `0.1.0`. npm marked the GitHub publisher valid and confirmed that publishing requires 2FA and disallows bypass tokens.
+- [npm provenance](https://registry.npmjs.org/-/npm/v1/attestations/@agustinpobletec%2fsafe-fetch-guard@0.1.0) links release.yml at v0.1.0 to the approved commit and the SHA-512 of the release tarball. [Transparency log entry](https://search.sigstore.dev/?logIndex=4373074379). The GitHub release checksum manifest SHA-256 is `0635a534530db4f4193b8cd7d42c417abbaf8d5f20a7a9da18de0b41b8ed461f`.
+- Clean consumer verification on 2026-12-13: after initial registry 404 responses cleared, npm installed 0.1.0 with an empty cache from registry.npmjs.org in a new project. Both ESM and CommonJS exported safeFetch, validateUrl and SafeFetchError. `npm audit signatures` verified one registry signature and one attestation. The registry tarball SHA-256 matched the GitHub release and the rehearsal.
 
 ### Video preparation
 
-After both deployments, verify the [npm package](https://www.npmjs.com/package/@agustinpobletec/safe-fetch-guard/v/0.1.0), [PyPI files](https://pypi.org/project/safe-fetch-guard/0.1.0/#files) and [GitHub release](https://github.com/agustinpobletec/safe-fetch-guard/releases/tag/v0.1.0) before recording. Show the package versions, run the following in separate clean environments, then show npm provenance and both PyPI attestations.
+Show the [npm package](https://www.npmjs.com/package/@agustinpobletec/safe-fetch-guard/v/0.1.0), [PyPI files](https://pypi.org/project/safe-fetch-guard/0.1.0/#files) and [GitHub release](https://github.com/agustinpobletec/safe-fetch-guard/releases/tag/v0.1.0) on screen. Confirm the package versions, run the following in separate clean environments, then show npm provenance and both PyPI attestations.
 
 ```sh
 npm install @agustinpobletec/safe-fetch-guard@0.1.0
+node -e "console.log(Object.keys(require('@agustinpobletec/safe-fetch-guard')))"
+npm audit signatures
 node --input-type=module -e "import {safeFetch,validateUrl,SafeFetchError} from '@agustinpobletec/safe-fetch-guard'; console.log(typeof safeFetch,typeof validateUrl,SafeFetchError.name)"
 python -m pip install safe-fetch-guard==0.1.0
 python -c "from safe_fetch_guard import safe_fetch, validate_url, SafeFetchError; print(safe_fetch, validate_url, SafeFetchError)"
