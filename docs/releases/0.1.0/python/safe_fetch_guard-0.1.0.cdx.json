@@ -1,0 +1,96 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.5",
+  "version": 1,
+  "metadata": {
+    "component": {
+      "type": "library",
+      "bom-ref": "pkg:pypi/safe-fetch-guard@0.1.0",
+      "name": "safe-fetch-guard",
+      "version": "0.1.0",
+      "purl": "pkg:pypi/safe-fetch-guard@0.1.0",
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ],
+      "components": [
+        {
+          "type": "file",
+          "bom-ref": "pkg:pypi/safe-fetch-guard@0.1.0?file_name=safe_fetch_guard-0.1.0-py3-none-any.whl",
+          "name": "safe_fetch_guard-0.1.0-py3-none-any.whl",
+          "hashes": [
+            {
+              "alg": "SHA-256",
+              "content": "ac5aeffe01785f1b33a7fdbf93e65fb3e82f080b96305ec14b9284d1e24c5f2c"
+            }
+          ]
+        },
+        {
+          "type": "file",
+          "bom-ref": "pkg:pypi/safe-fetch-guard@0.1.0?file_name=safe_fetch_guard-0.1.0.tar.gz",
+          "name": "safe_fetch_guard-0.1.0.tar.gz",
+          "hashes": [
+            {
+              "alg": "SHA-256",
+              "content": "fbfd0d495afc56d8666780476ab2021ce386eed104ce5bf95378997f0c0f7684"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "components": [
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/httpx",
+      "name": "httpx",
+      "scope": "optional",
+      "purl": "pkg:pypi/httpx",
+      "properties": [
+        {
+          "name": "python:extra",
+          "value": "httpx"
+        },
+        {
+          "name": "python:version-constraint",
+          "value": ">=0.27,<1"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/requests",
+      "name": "requests",
+      "scope": "optional",
+      "purl": "pkg:pypi/requests",
+      "properties": [
+        {
+          "name": "python:extra",
+          "value": "requests"
+        },
+        {
+          "name": "python:version-constraint",
+          "value": ">=2.31,<3"
+        }
+      ]
+    }
+  ],
+  "dependencies": [
+    {
+      "ref": "pkg:pypi/safe-fetch-guard@0.1.0",
+      "dependsOn": [
+        "pkg:pypi/httpx",
+        "pkg:pypi/requests"
+      ]
+    },
+    {
+      "ref": "pkg:pypi/httpx",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:pypi/requests",
+      "dependsOn": []
+    }
+  ]
+}
