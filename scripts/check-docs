@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Check public Markdown links, executable snippets, package defaults, and hygiene."""
 
+import hashlib
 import json
 import re
 import shutil
@@ -13,6 +14,13 @@ from urllib.parse import unquote, urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGE_DIR = ROOT / "packages/ts"
+# Original text files from the 0.1.0 publication run, independent of the next package version.
+PYTHON_RELEASE_EVIDENCE = {
+    "docs/releases/0.1.0/python/SHA256SUMS.txt":
+        "66d6d08f5396db3399fff71f4e67d865bd720f6c3b97d958f17a517ec20982ae",
+    "docs/releases/0.1.0/python/safe_fetch_guard-0.1.0.cdx.json":
+        "cbd24a38ca62588e0776904874f3e344735d593c4265d1c2f9f600c9ea6c0377",
+}
 DOCS = [
     ROOT / "README.md",
     ROOT / "CONTRIBUTING.md",
@@ -193,6 +201,15 @@ def publish_path_errors(workflows):
 
 def main():
     errors = []
+    for name, expected in PYTHON_RELEASE_EVIDENCE.items():
+        try:
+            actual = hashlib.sha256((ROOT / name).read_bytes()).hexdigest()
+        except OSError as exc:
+            errors.append(f"{name}: cannot read release evidence: {exc}")
+            continue
+        if actual != expected:
+            errors.append(f"{name}: SHA-256 differs from the published Python release evidence")
+
     package = json.loads((PACKAGE_DIR / "package.json").read_text(encoding="utf-8"))
     lock = json.loads((PACKAGE_DIR / "package-lock.json").read_text(encoding="utf-8"))
     package_name = package["name"]

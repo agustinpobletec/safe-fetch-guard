@@ -1,0 +1,3 @@
+ac5aeffe01785f1b33a7fdbf93e65fb3e82f080b96305ec14b9284d1e24c5f2c  dist/safe_fetch_guard-0.1.0-py3-none-any.whl
+fbfd0d495afc56d8666780476ab2021ce386eed104ce5bf95378997f0c0f7684  dist/safe_fetch_guard-0.1.0.tar.gz
+cbd24a38ca62588e0776904874f3e344735d593c4265d1c2f9f600c9ea6c0377  ./safe_fetch_guard-0.1.0.cdx.json
